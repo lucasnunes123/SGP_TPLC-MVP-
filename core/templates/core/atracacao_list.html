@@ -1,0 +1,55 @@
+{% extends "core/base.html" %}
+
+{% block title %}Atracações — SGEP{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+        <h2>Atracações</h2>
+        <a href="{% url 'core:registrar_atracacao' %}" class="btn" style="text-decoration:none;">
+            + Nova
+        </a>
+    </div>
+
+    <form method="get" style="margin-bottom:1.5rem; display:flex; gap:0.5rem;">
+        <select name="status" style="width:auto;">
+            <option value="">Todas</option>
+            <option value="atracada" {% if filtro_status == 'atracada' %}selected{% endif %}>Atracadas agora</option>
+        </select>
+        <button type="submit" class="btn" style="margin-top:0; padding:0.5rem 1rem;">Filtrar</button>
+    </form>
+
+    {% if atracacoes %}
+    <table style="width:100%; border-collapse:collapse; font-size:0.95rem;">
+        <thead>
+            <tr style="background:#eaf0fb; text-align:left;">
+                <th style="padding:0.6rem;">Embarcação</th>
+                <th style="padding:0.6rem;">Cais</th>
+                <th style="padding:0.6rem;">Atracação</th>
+                <th style="padding:0.6rem;">Desatracação</th>
+                <th style="padding:0.6rem;">Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for a in atracacoes %}
+            <tr style="border-bottom:1px solid #eee;">
+                <td style="padding:0.6rem;"><a href="{% url 'core:detalhe_atracacao' a.pk %}">{{ a.embarcacao }}</a></td>
+                <td style="padding:0.6rem;">{{ a.local_cais }}</td>
+                <td style="padding:0.6rem;">{{ a.data_hora_atracacao|date:"d/m/Y H:i" }}</td>
+                <td style="padding:0.6rem;">{{ a.data_hora_desatracacao|date:"d/m/Y H:i"|default:"—" }}</td>
+                <td style="padding:0.6rem;">
+                    {% if a.esta_atracada %}
+                        <span style="color:#1e8449; font-weight:bold;">Atracada</span>
+                    {% else %}
+                        <span style="color:#888;">Desatracada</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+        <p style="color:#888; text-align:center; padding:2rem;">Nenhuma atracação registrada ainda.</p>
+    {% endif %}
+</div>
+{% endblock %}

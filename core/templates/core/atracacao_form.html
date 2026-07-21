@@ -1,0 +1,103 @@
+{% extends "core/base.html" %}
+
+{% block title %}Registrar Atracação — SGEP{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>Registrar Atracação</h2>
+
+    <form method="post">
+        {% csrf_token %}
+
+        <p class="section-title">Dados da Atracação</p>
+        {% for field in form %}
+            <div class="form-group">
+                {{ field.label_tag }}
+                {{ field }}
+                {% if field.help_text %}<span class="helptext">{{ field.help_text }}</span>{% endif %}
+                {{ field.errors }}
+            </div>
+        {% endfor %}
+
+        {# --- Tripulação (formset) --- #}
+        <p class="section-title">Tripulação</p>
+
+        {{ formset.management_form }}
+
+        <table id="formset-table" style="width:100%; border-collapse:collapse; margin-bottom:1rem;">
+            <thead>
+                <tr style="background:#eaf0fb; font-size:0.85rem;">
+                    <th style="padding:0.5rem; text-align:left;">Nome Completo</th>
+                    <th style="padding:0.5rem; text-align:left;">CPF/CNPJ</th>
+                    <th style="padding:0.5rem;"></th>
+                </tr>
+            </thead>
+            <tbody id="formset-body">
+                {% for form in formset %}
+                <tr class="formset-row">
+                    <td style="padding:0.4rem;">{{ form.nome_completo }}</td>
+                    <td style="padding:0.4rem;">{{ form.cpf_cnpj }}</td>
+                    <td style="padding:0.4rem;">
+                        <button type="button" onclick="removerLinha(this)"
+                            style="background:#e74c3c; color:white; border:none;
+                                   border-radius:4px; padding:0.3rem 0.7rem; cursor:pointer;">
+                            ✕
+                        </button>
+                    </td>
+                    {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <button type="button" onclick="adicionarLinha()"
+            style="background:#2980b9; color:white; border:none; border-radius:4px;
+                   padding:0.5rem 1rem; cursor:pointer; margin-bottom:1.5rem;">
+            + Adicionar tripulante
+        </button>
+
+        <br>
+        <button type="submit" class="btn">Registrar Atracação</button>
+        <a href="{% url 'core:listar_atracacoes' %}" style="margin-left:1rem; color:#888;">Cancelar</a>
+    </form>
+</div>
+
+<script>
+function totalForms() {
+    return document.getElementById('id_tripulantes-TOTAL_FORMS');
+}
+
+function adicionarLinha() {
+    const tbody = document.getElementById('formset-body');
+    const linhas = tbody.querySelectorAll('tr.formset-row');
+    const ultimaLinha = linhas[linhas.length - 1];
+    const novaLinha = ultimaLinha.cloneNode(true);
+    const novoIndex = linhas.length;
+
+    novaLinha.querySelectorAll('input, select').forEach(el => {
+        if (el.name) el.name = el.name.replace(/-\d+-/, `-${novoIndex}-`);
+        if (el.id)   el.id   = el.id.replace(/-\d+-/,   `-${novoIndex}-`);
+        if (el.type !== 'hidden') el.value = '';
+    });
+
+    tbody.appendChild(novaLinha);
+    totalForms().value = novoIndex + 1;
+}
+
+function removerLinha(btn) {
+    const tbody = document.getElementById('formset-body');
+    if (tbody.querySelectorAll('tr.formset-row').length <= 1) {
+        alert('É necessário pelo menos um tripulante.');
+        return;
+    }
+    btn.closest('tr').remove();
+    tbody.querySelectorAll('tr.formset-row').forEach((tr, i) => {
+        tr.querySelectorAll('input, select').forEach(el => {
+            if (el.name) el.name = el.name.replace(/-\d+-/, `-${i}-`);
+            if (el.id)   el.id   = el.id.replace(/-\d+-/,   `-${i}-`);
+        });
+    });
+    totalForms().value = tbody.querySelectorAll('tr.formset-row').length;
+}
+</script>
+{% endblock %}

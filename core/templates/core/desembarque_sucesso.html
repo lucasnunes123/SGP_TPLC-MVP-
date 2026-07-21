@@ -1,0 +1,41 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}Desembarque Registrado — SGEP{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="alert-success">
+        Desembarque registrado com sucesso! Lote <strong>{{ lote.codigo_lote }}</strong> criado.
+    </div>
+
+    <h2>Etiqueta do Lote</h2>
+
+    <div style="display:flex; flex-wrap:wrap; gap:2rem; justify-content:space-between;">
+        <div>
+            <p><strong>Código:</strong> {{ lote.codigo_lote }}</p>
+            <p><strong>Espécie:</strong> {{ lote.especie }}</p>
+            <p><strong>Peso líquido:</strong> {{ lote.peso_liquido }} kg</p>
+            <p><strong>Qualidade:</strong> {{ lote.get_qualidade_display }}</p>
+            <p><strong>Embarcação:</strong> {{ desembarque.embarcacao }}</p>
+            <p><strong>Data/Hora:</strong> {{ desembarque.data_hora }}</p>
+            <p><strong>Registrado por:</strong> {{ lote.created_by }}</p>
+
+            <br>
+            <img src="data:image/png;base64,{{ qr_base64 }}"
+                 alt="QR Code {{ lote.codigo_lote }}"
+                 style="width:200px; height:200px; display:block; margin: 1rem 0;">
+            <small style="color:#888">Escaneie para identificar o lote</small>
+        </div>
+
+        <div style="background:#23592a; border-radius:6px; padding:1rem; align-self:flex-start;">
+            <img src="{% static 'core/img/logo_porto_piaui_full.png' %}"
+                 alt="Porto Piauí — Terminal Pesqueiro"
+                 style="width:220px; height:auto; display:block;">
+        </div>
+    </div>
+
+    <br>
+    <a href="{% url 'core:registrar_desembarque' %}" class="btn">Registrar Outro</a>
+</div>
+{% endblock %}

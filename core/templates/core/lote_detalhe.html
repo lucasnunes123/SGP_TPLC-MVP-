@@ -1,0 +1,94 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}Lote {{ lote.codigo_lote }} — SGEP{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+        <h2>Lote {{ lote.codigo_lote }}</h2>
+        <a href="{% url 'core:registrar_movimentacao' lote.pk %}" class="btn" style="text-decoration:none;">
+            + Registrar Movimentação
+        </a>
+    </div>
+
+    <p class="section-title">Etiqueta</p>
+    <div style="display:flex; flex-wrap:wrap; gap:2rem; align-items:flex-start; margin-bottom:1rem;">
+        <div>
+            <img src="data:image/png;base64,{{ qr_base64 }}"
+                 alt="QR Code {{ lote.codigo_lote }}"
+                 style="width:160px; height:160px; display:block;">
+            <small style="color:#888">Escaneie para identificar o lote</small>
+        </div>
+        <div style="background:#23592a; border-radius:6px; padding:1rem; align-self:flex-start;">
+            <img src="{% static 'core/img/logo_porto_piaui_full.png' %}"
+                 alt="Porto Piauí — Terminal Pesqueiro"
+                 style="width:220px; height:auto; display:block;">
+        </div>
+    </div>
+
+    <p class="section-title">Dados do Lote</p>
+    <table style="width:100%; font-size:0.95rem; margin-bottom:1rem;">
+        <tr><td style="padding:0.4rem; color:#888; width:180px;">Espécie</td><td>{{ lote.especie }}</td></tr>
+        <tr><td style="padding:0.4rem; color:#888;">Peso líquido</td><td>{{ lote.peso_liquido }} kg</td></tr>
+        <tr><td style="padding:0.4rem; color:#888;">Qualidade</td><td>{{ lote.get_qualidade_display }}</td></tr>
+        <tr><td style="padding:0.4rem; color:#888;">Status</td><td>{{ lote.get_status_estoque_display }}</td></tr>
+        <tr><td style="padding:0.4rem; color:#888;">Registrado em</td><td>{{ lote.created_at|date:"d/m/Y H:i" }}</td></tr>
+        <tr><td style="padding:0.4rem; color:#888;">Registrado por</td><td>{{ lote.created_by|default:"—" }}</td></tr>
+    </table>
+
+    <p class="section-title">Origem — Desembarque</p>
+    <table style="width:100%; font-size:0.95rem; margin-bottom:1rem;">
+        <tr><td style="padding:0.4rem; color:#888; width:180px;">Embarcação</td><td>{{ lote.desembarque.embarcacao }}</td></tr>
+        <tr><td style="padding:0.4rem; color:#888;">Data/Hora</td><td>{{ lote.desembarque.data_hora|date:"d/m/Y H:i" }}</td></tr>
+        <tr><td style="padding:0.4rem; color:#888;">Local</td><td>{{ lote.desembarque.local }}</td></tr>
+        <tr><td style="padding:0.4rem; color:#888;">Nota Fiscal</td><td>{{ lote.desembarque.numero_nota_fiscal|default:"—" }}</td></tr>
+    </table>
+
+    <p class="section-title">Movimentações de Estoque</p>
+    {% if lote.movimentacoes.all %}
+    <table style="width:100%; border-collapse:collapse; font-size:0.9rem;">
+        <thead>
+            <tr style="background:#eaf0fb;">
+                <th style="padding:0.5rem; text-align:left;">Data/Hora</th>
+                <th style="padding:0.5rem; text-align:left;">Tipo</th>
+                <th style="padding:0.5rem; text-align:left;">Local</th>
+                <th style="padding:0.5rem; text-align:right;">Temp. (°C)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for mov in lote.movimentacoes.all %}
+            <tr style="border-bottom:1px solid #eee;">
+                <td style="padding:0.5rem;">{{ mov.data_hora|date:"d/m/Y H:i" }}</td>
+                <td style="padding:0.5rem;">{{ mov.get_tipo_movimentacao_display }}</td>
+                <td style="padding:0.5rem;">{{ mov.local }}</td>
+                <td style="padding:0.5rem; text-align:right;">{{ mov.temperatura_c|default:"—" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+        <p style="color:#888;">Nenhuma movimentação registrada.</p>
+    {% endif %}
+
+    {% if lote.processamentos_gerados.all %}
+    <p class="section-title">Origem por Processamento</p>
+    {% for proc in lote.processamentos_gerados.all %}
+        <p>Gerado a partir de <a href="{% url 'core:detalhe_lote' proc.lote_origem.pk %}">{{ proc.lote_origem.codigo_lote }}</a>
+        via {{ proc.get_tipo_processamento_display }} em {{ proc.data_hora|date:"d/m/Y" }}.</p>
+    {% endfor %}
+    {% endif %}
+
+    {% if lote.processamentos_origem.all %}
+    <p class="section-title">Lotes Gerados por Processamento</p>
+    {% for proc in lote.processamentos_origem.all %}
+        <p>{{ proc.get_tipo_processamento_display }} gerou
+        <a href="{% url 'core:detalhe_lote' proc.lote_resultado.pk %}">{{ proc.lote_resultado.codigo_lote }}</a>
+        em {{ proc.data_hora|date:"d/m/Y" }}.</p>
+    {% endfor %}
+    {% endif %}
+
+    <br>
+    <a href="{% url 'core:listar_lotes' %}" style="color:#888;">← Voltar para lotes</a>
+</div>
+{% endblock %}

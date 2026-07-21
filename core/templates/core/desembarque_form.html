@@ -1,0 +1,35 @@
+{% extends "core/base.html" %}
+
+{% block title %}Registrar Desembarque — SGEP{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>Registrar Desembarque</h2>
+
+    <form method="post">
+        {% csrf_token %}
+
+        <p class="section-title">Dados do Desembarque</p>
+
+        {% for field in form_desembarque %}
+            <div class="form-group">
+                {{ field.label_tag }}
+                {{ field }}
+                {{ field.errors }}
+            </div>
+        {% endfor %}
+
+        <p class="section-title">Dados do Lote Inicial</p>
+
+        {% for field in form_lote %}
+            <div class="form-group">
+                {{ field.label_tag }}
+                {{ field }}
+                {{ field.errors }}
+            </div>
+        {% endfor %}
+
+        <button type="submit" class="btn">Registrar e Gerar Etiqueta</button>
+    </form>
+</div>
+{% endblock %}

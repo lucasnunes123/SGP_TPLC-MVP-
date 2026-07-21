@@ -1,0 +1,128 @@
+{% extends "core/base.html" %}
+
+{% block title %}Registrar Processamento — SGEP{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>Registrar Processamento</h2>
+
+    <p style="margin-bottom:1.5rem; color:#555;">
+        Lote de origem: <strong style="font-family:monospace;">{{ lote_origem.codigo_lote }}</strong>
+        &nbsp;—&nbsp; {{ lote_origem.especie }}
+        &nbsp;—&nbsp; {{ lote_origem.peso_liquido }} kg
+    </p>
+
+    <form method="post">
+        {% csrf_token %}
+
+        {# --- Dados do Processamento --- #}
+        <p class="section-title">Tipo e Data do Processamento</p>
+        {% for field in form_proc %}
+            <div class="form-group">
+                {{ field.label_tag }}
+                {{ field }}
+                {{ field.errors }}
+            </div>
+        {% endfor %}
+
+        {# --- Lotes Gerados (formset) --- #}
+        <p class="section-title">Lotes Gerados</p>
+
+        {#
+            management_form é obrigatório: contém campos ocultos que dizem
+            ao Django quantos formulários existem no formset (TOTAL_FORMS,
+            INITIAL_FORMS, etc.). Sem ele o POST vai falhar com ValidationError.
+        #}
+        {{ formset.management_form }}
+
+        <table id="formset-table" style="width:100%; border-collapse:collapse; margin-bottom:1rem;">
+            <thead>
+                <tr style="background:#eaf0fb; font-size:0.85rem;">
+                    <th style="padding:0.5rem; text-align:left;">Espécie</th>
+                    <th style="padding:0.5rem; text-align:left;">Peso líquido (kg)</th>
+                    <th style="padding:0.5rem; text-align:left;">Qualidade</th>
+                    <th style="padding:0.5rem;"></th>
+                </tr>
+            </thead>
+            <tbody id="formset-body">
+                {% for form in formset %}
+                <tr class="formset-row">
+                    <td style="padding:0.4rem;">{{ form.especie }}</td>
+                    <td style="padding:0.4rem;">{{ form.peso_liquido }}</td>
+                    <td style="padding:0.4rem;">{{ form.qualidade }}</td>
+                    <td style="padding:0.4rem;">
+                        <button type="button" onclick="removerLinha(this)"
+                            style="background:#e74c3c; color:white; border:none;
+                                   border-radius:4px; padding:0.3rem 0.7rem; cursor:pointer;">
+                            ✕
+                        </button>
+                    </td>
+                    {# Campos ocultos do formset (DELETE, id, etc.) #}
+                    {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <button type="button" onclick="adicionarLinha()"
+            style="background:#2980b9; color:white; border:none; border-radius:4px;
+                   padding:0.5rem 1rem; cursor:pointer; margin-bottom:1.5rem;">
+            + Adicionar lote gerado
+        </button>
+
+        <br>
+        <button type="submit" class="btn">Salvar Processamento</button>
+        <a href="{% url 'core:detalhe_lote' lote_origem.pk %}"
+           style="margin-left:1rem; color:#888;">Cancelar</a>
+    </form>
+</div>
+
+<script>
+/*
+  Como funciona o formset no browser:
+  - Django gera N linhas com campos nomeados "lotes-0-especie", "lotes-1-especie", etc.
+  - O campo oculto "lotes-TOTAL_FORMS" informa quantos formulários existem.
+  - Quando adicionamos uma linha via JS, clonamos a última, trocamos o índice
+    (0→N) e incrementamos TOTAL_FORMS. O Django no POST sabe quantos processar.
+*/
+
+function totalForms() {
+    return document.getElementById('id_lotes-TOTAL_FORMS');
+}
+
+function adicionarLinha() {
+    const tbody = document.getElementById('formset-body');
+    const linhas = tbody.querySelectorAll('tr.formset-row');
+    const ultimaLinha = linhas[linhas.length - 1];
+    const novaLinha = ultimaLinha.cloneNode(true);
+    const novoIndex = linhas.length;
+
+    // Troca todos os índices nos atributos name e id da nova linha
+    novaLinha.querySelectorAll('input, select').forEach(el => {
+        if (el.name) el.name = el.name.replace(/-\d+-/, `-${novoIndex}-`);
+        if (el.id)   el.id   = el.id.replace(/-\d+-/,   `-${novoIndex}-`);
+        if (el.type !== 'hidden') el.value = '';  // limpa valores
+    });
+
+    tbody.appendChild(novaLinha);
+    totalForms().value = novoIndex + 1;
+}
+
+function removerLinha(btn) {
+    const tbody = document.getElementById('formset-body');
+    if (tbody.querySelectorAll('tr.formset-row').length <= 1) {
+        alert('É necessário pelo menos um lote gerado.');
+        return;
+    }
+    btn.closest('tr').remove();
+    // Reindexar todas as linhas restantes para manter sequência sem buracos
+    tbody.querySelectorAll('tr.formset-row').forEach((tr, i) => {
+        tr.querySelectorAll('input, select').forEach(el => {
+            if (el.name) el.name = el.name.replace(/-\d+-/, `-${i}-`);
+            if (el.id)   el.id   = el.id.replace(/-\d+-/,   `-${i}-`);
+        });
+    });
+    totalForms().value = tbody.querySelectorAll('tr.formset-row').length;
+}
+</script>
+{% endblock %}

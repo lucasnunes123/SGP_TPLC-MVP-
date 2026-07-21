@@ -1,0 +1,77 @@
+{% extends "core/base.html" %}
+{% block title %}Remessa #{{ remessa.id }} — SGEP{% endblock %}
+{% block content %}
+<div class="card">
+    <h2>Remessa #{{ remessa.id }}</h2>
+
+    <p class="section-title">Dados da Expedição</p>
+    <table style="width:100%; font-size:0.95rem; margin-bottom:1rem;">
+        <tr><td style="padding:0.4rem; color:#888; width:180px;">Destinatário</td><td>{{ remessa.destinatario_sif|default:remessa.nome_comprador }}</td></tr>
+        <tr><td style="padding:0.4rem; color:#888;">Data/Hora Saída</td><td>{{ remessa.data_hora_saida|date:"d/m/Y H:i" }}</td></tr>
+        <tr><td style="padding:0.4rem; color:#888;">NF de Saída</td><td>{{ remessa.nota_fiscal_saida }}</td></tr>
+        <tr><td style="padding:0.4rem; color:#888;">Transporte</td><td>{{ remessa.dados_transporte }}</td></tr>
+        <tr><td style="padding:0.4rem; color:#888;">Veículo</td><td>{{ remessa.get_tipo_veiculo_display|default:"—" }} {{ remessa.placa_veiculo }}</td></tr>
+        <tr><td style="padding:0.4rem; color:#888;">Lacre</td><td>{{ remessa.numero_lacre|default:"—" }}</td></tr>
+        <tr><td style="padding:0.4rem; color:#888;">Registrado por</td><td>{{ remessa.created_by|default:"—" }}</td></tr>
+        <tr><td style="padding:0.4rem; color:#888;">Registrado em</td><td>{{ remessa.created_at|date:"d/m/Y H:i" }}</td></tr>
+    </table>
+
+    <p class="section-title">Lotes Expedidos</p>
+    <table style="width:100%; border-collapse:collapse; font-size:0.9rem; margin-bottom:1rem;">
+        <thead>
+            <tr style="background:#eaf0fb;">
+                <th style="padding:0.5rem; text-align:left;">Código</th>
+                <th style="padding:0.5rem; text-align:left;">Espécie</th>
+                <th style="padding:0.5rem; text-align:right;">Peso (kg)</th>
+                <th style="padding:0.5rem; text-align:left;">Qualidade</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for lote in remessa.lotes.all %}
+            <tr style="border-bottom:1px solid #eee;">
+                <td style="padding:0.5rem;">
+                    <a href="{% url 'core:detalhe_lote' lote.pk %}" style="font-family:monospace;">
+                        {{ lote.codigo_lote }}
+                    </a>
+                </td>
+                <td style="padding:0.5rem;">{{ lote.especie }}</td>
+                <td style="padding:0.5rem; text-align:right;">{{ lote.peso_liquido }}</td>
+                <td style="padding:0.5rem;">{{ lote.get_qualidade_display }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+        <tfoot>
+            <tr style="font-weight:bold; border-top:2px solid #ccc;">
+                <td colspan="2" style="padding:0.5rem;">Total</td>
+                <td style="padding:0.5rem; text-align:right;">{{ peso_total_kg }}</td>
+                <td></td>
+            </tr>
+        </tfoot>
+    </table>
+
+    {% if remessa.documentos.all %}
+    <p class="section-title">Documentos</p>
+    <table style="width:100%; border-collapse:collapse; font-size:0.9rem;">
+        <thead>
+            <tr style="background:#eaf0fb;">
+                <th style="padding:0.5rem; text-align:left;">Tipo</th>
+                <th style="padding:0.5rem; text-align:left;">Numeração</th>
+                <th style="padding:0.5rem; text-align:left;">Data Emissão</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for doc in remessa.documentos.all %}
+            <tr style="border-bottom:1px solid #eee;">
+                <td style="padding:0.5rem;">{{ doc.get_tipo_documento_display }}</td>
+                <td style="padding:0.5rem; font-family:monospace;">{{ doc.numeracao }}</td>
+                <td style="padding:0.5rem;">{{ doc.data_emissao|date:"d/m/Y H:i" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+
+    <br>
+    <a href="{% url 'core:listar_remessas' %}" style="color:#888;">← Voltar para remessas</a>
+</div>
+{% endblock %}

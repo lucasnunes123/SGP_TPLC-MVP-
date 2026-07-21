@@ -1,0 +1,24 @@
+services:
+  db:
+    image: postgres:15
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_DB=sgep_db
+      - POSTGRES_USER=usuario_porto
+      - POSTGRES_PASSWORD=senha_forte
+  
+  web:
+    build: .
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - .:/app
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgres://usuario_porto:senha_forte@db:5432/sgep_db
+    depends_on:
+      - db
+
+volumes:
+  postgres_data:

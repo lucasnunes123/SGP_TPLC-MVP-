@@ -1,0 +1,37 @@
+{% extends "core/base.html" %}
+{% block title %}Nova Remessa — SGEP{% endblock %}
+{% block content %}
+<div class="card">
+    <h2>Registrar Remessa</h2>
+    <form method="post">
+        {% csrf_token %}
+
+        <p class="section-title">Dados da Remessa</p>
+        {% for field in form_remessa %}
+            <div class="form-group">
+                {{ field.label_tag }}
+                {{ field }}
+                {% if field.help_text %}<span class="helptext">{{ field.help_text }}</span>{% endif %}
+                {{ field.errors }}
+            </div>
+        {% endfor %}
+
+        <p class="section-title">Documento (opcional)</p>
+        <p style="font-size:0.85rem; color:#666; margin-bottom:1rem;">
+            Preencha abaixo para gerar uma GTA ou FOP junto com esta remessa.
+            Deixe o tipo em branco para não emitir documento agora.
+        </p>
+        {% for field in form_doc %}
+            <div class="form-group">
+                {{ field.label_tag }}
+                {{ field }}
+                {% if field.help_text %}<span class="helptext">{{ field.help_text }}</span>{% endif %}
+                {{ field.errors }}
+            </div>
+        {% endfor %}
+
+        <button type="submit" class="btn">Registrar Remessa</button>
+        <a href="{% url 'core:listar_remessas' %}" style="margin-left:1rem; color:#888;">Cancelar</a>
+    </form>
+</div>
+{% endblock %}

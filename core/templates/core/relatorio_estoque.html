@@ -1,0 +1,41 @@
+{% extends "core/base.html" %}
+{% block title %}Estoque Atual — SGEP{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2 style="margin-bottom:1.5rem;">Estoque Atual por Espécie</h2>
+
+    {% if por_especie %}
+    <table style="width:100%; border-collapse:collapse; font-size:0.95rem;">
+        <thead>
+            <tr style="background:#eaf0fb; text-align:left;">
+                <th style="padding:0.6rem;">Espécie</th>
+                <th style="padding:0.6rem; text-align:right;">Lotes</th>
+                <th style="padding:0.6rem; text-align:right;">Total kg</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in por_especie %}
+            <tr style="border-bottom:1px solid #eee;">
+                <td style="padding:0.6rem;">{{ row.especie__nome_comum }}</td>
+                <td style="padding:0.6rem; text-align:right;">{{ row.qtd_lotes }}</td>
+                <td style="padding:0.6rem; text-align:right;">{{ row.total_kg|floatformat:1 }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+        <tfoot>
+            <tr style="background:#f8f9fa; font-weight:bold;">
+                <td style="padding:0.6rem;">TOTAL</td>
+                <td></td>
+                <td style="padding:0.6rem; text-align:right;">{{ total_kg|floatformat:1 }}</td>
+            </tr>
+        </tfoot>
+    </table>
+    {% else %}
+        <p style="color:#888; text-align:center; padding:2rem;">Nenhum lote em estoque no momento.</p>
+    {% endif %}
+
+    <br>
+    <a href="{% url 'core:listar_lotes' %}" style="color:#888;">← Ver todos os lotes</a>
+</div>
+{% endblock %}

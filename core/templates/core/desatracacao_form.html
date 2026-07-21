@@ -1,0 +1,28 @@
+{% extends "core/base.html" %}
+
+{% block title %}Desatracar — {{ atracacao.embarcacao }} — SGEP{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>Registrar Desatracação — {{ atracacao.embarcacao }}</h2>
+    <p style="margin-bottom:1.5rem; color:#555;">
+        Cais: <strong>{{ atracacao.local_cais }}</strong>
+        &nbsp;—&nbsp; Atracou em {{ atracacao.data_hora_atracacao|date:"d/m/Y H:i" }}
+    </p>
+
+    <form method="post">
+        {% csrf_token %}
+
+        {% for field in form %}
+            <div class="form-group">
+                {{ field.label_tag }}
+                {{ field }}
+                {{ field.errors }}
+            </div>
+        {% endfor %}
+
+        <button type="submit" class="btn">Confirmar Desatracação</button>
+        <a href="{% url 'core:detalhe_atracacao' atracacao.pk %}" style="margin-left:1rem; color:#888;">Cancelar</a>
+    </form>
+</div>
+{% endblock %}

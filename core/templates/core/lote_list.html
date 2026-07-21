@@ -1,0 +1,74 @@
+{% extends "core/base.html" %}
+
+{% block title %}Lotes em Estoque — SGEP{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+        <h2>Lotes</h2>
+        <a href="{% url 'core:registrar_desembarque' %}" class="btn" style="text-decoration:none;">+ Novo Desembarque</a>
+    </div>
+
+    <form method="get" style="margin-bottom:1.5rem; display:flex; gap:0.5rem; align-items:center;">
+        <label style="font-weight:bold; margin:0;">Status:</label>
+        <select name="status" style="width:auto;">
+            <option value="">Todos</option>
+            {% for valor, label in opcoes_status %}
+                <option value="{{ valor }}" {% if filtro_status == valor %}selected{% endif %}>
+                    {{ label }}
+                </option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn" style="margin-top:0; padding:0.5rem 1rem;">Filtrar</button>
+        {% if filtro_status %}
+            <a href="{% url 'core:listar_lotes' %}" style="color:#888;">Limpar</a>
+        {% endif %}
+    </form>
+
+    {% if lotes %}
+    <table style="width:100%; border-collapse:collapse; font-size:0.95rem;">
+        <thead>
+            <tr style="background:#eaf0fb; text-align:left;">
+                <th style="padding:0.6rem;">Código do Lote</th>
+                <th style="padding:0.6rem;">Espécie</th>
+                <th style="padding:0.6rem; text-align:right;">Peso (kg)</th>
+                <th style="padding:0.6rem;">Qualidade</th>
+                <th style="padding:0.6rem;">Status</th>
+                <th style="padding:0.6rem;">Embarcação</th>
+                <th style="padding:0.6rem;">Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for lote in lotes %}
+            <tr style="border-bottom:1px solid #eee;">
+                <td style="padding:0.6rem; font-family:monospace;">{{ lote.codigo_lote }}</td>
+                <td style="padding:0.6rem;">{{ lote.especie }}</td>
+                <td style="padding:0.6rem; text-align:right;">{{ lote.peso_liquido }}</td>
+                <td style="padding:0.6rem;">{{ lote.get_qualidade_display }}</td>
+                <td style="padding:0.6rem;">
+                    <span style="
+                        padding:0.2rem 0.6rem; border-radius:4px; font-size:0.8rem;
+                        background:{% if lote.status_estoque == 'N' %}#d5f5e3{% elif lote.status_estoque == 'P' %}#fef9e7{% else %}#fadbd8{% endif %};
+                        color:{% if lote.status_estoque == 'N' %}#1e8449{% elif lote.status_estoque == 'P' %}#9a7d0a{% else %}#922b21{% endif %};">
+                        {{ lote.get_status_estoque_display }}
+                    </span>
+                </td>
+                <td style="padding:0.6rem;">{{ lote.desembarque.embarcacao }}</td>
+                <td style="padding:0.6rem;">
+                    <a href="{% url 'core:detalhe_lote' lote.pk %}">Ver</a>
+                    &nbsp;|&nbsp;
+                    <a href="{% url 'core:registrar_movimentacao' lote.pk %}">Movimentar</a>
+                    {% if lote.status_estoque == 'N' %}
+                    &nbsp;|&nbsp;
+                    <a href="{% url 'core:registrar_processamento' lote.pk %}">Processar</a>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+        <p style="color:#888; text-align:center; padding:2rem;">Nenhum lote encontrado.</p>
+    {% endif %}
+</div>
+{% endblock %}

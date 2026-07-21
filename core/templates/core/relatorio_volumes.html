@@ -1,0 +1,62 @@
+{% extends "core/base.html" %}
+{% block title %}Volumes por Espécie — SGEP{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+        <h2>Volumes Desembarcados por Espécie</h2>
+        <a href="?inicio={{ data_inicio }}&fim={{ data_fim }}&csv=1"
+           class="btn" style="text-decoration:none; background:#27ae60;">
+            Exportar CSV
+        </a>
+    </div>
+
+    <form method="get" style="display:flex; gap:0.75rem; align-items:center; margin-bottom:1.5rem; flex-wrap:wrap;">
+        <label style="margin:0;">De:</label>
+        <input type="date" name="inicio" value="{{ data_inicio }}" style="width:auto;">
+        <label style="margin:0;">Até:</label>
+        <input type="date" name="fim" value="{{ data_fim }}" style="width:auto;">
+        <button type="submit" class="btn" style="margin-top:0; padding:0.5rem 1rem;">Filtrar</button>
+        {% if data_inicio or data_fim %}
+            <a href="{% url 'core:relatorio_volumes' %}" style="color:#888;">Limpar</a>
+        {% endif %}
+    </form>
+
+    {% if por_especie %}
+    <table style="width:100%; border-collapse:collapse; font-size:0.95rem;">
+        <thead>
+            <tr style="background:#eaf0fb; text-align:left;">
+                <th style="padding:0.6rem;">Espécie</th>
+                <th style="padding:0.6rem; text-align:right;">Desembarques</th>
+                <th style="padding:0.6rem; text-align:right;">Total kg</th>
+                <th style="padding:0.6rem; text-align:right;">% do Total</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in por_especie %}
+            <tr style="border-bottom:1px solid #eee;">
+                <td style="padding:0.6rem;">{{ row.especie__nome_comum }}</td>
+                <td style="padding:0.6rem; text-align:right;">{{ row.total_desembarques }}</td>
+                <td style="padding:0.6rem; text-align:right;">{{ row.total_kg|floatformat:1 }}</td>
+                <td style="padding:0.6rem; text-align:right;">
+                    {% if total_geral %}
+                        {% widthratio row.total_kg total_geral 100 %}%
+                    {% else %}—{% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+        <tfoot>
+            <tr style="background:#f8f9fa; font-weight:bold;">
+                <td style="padding:0.6rem;">TOTAL</td>
+                <td></td>
+                <td style="padding:0.6rem; text-align:right;">{{ total_geral|floatformat:1 }}</td>
+                <td style="padding:0.6rem; text-align:right;">100%</td>
+            </tr>
+        </tfoot>
+    </table>
+    {% else %}
+        <p style="color:#888; text-align:center; padding:2rem;">Nenhum desembarque no período selecionado.</p>
+    {% endif %}
+</div>
+{% endblock %}

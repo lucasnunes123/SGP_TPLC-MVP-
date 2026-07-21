@@ -1,0 +1,58 @@
+{% extends "core/base.html" %}
+
+{% block title %}Desembarques — SGEP{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+        <h2>Desembarques</h2>
+        <a href="{% url 'core:registrar_desembarque' %}" class="btn" style="text-decoration:none;">
+            + Novo
+        </a>
+    </div>
+
+    <form method="get" style="margin-bottom:1.5rem; display:flex; gap:0.5rem;">
+        <input type="date" name="data" value="{{ filtro_data }}" style="width:auto;">
+        <button type="submit" class="btn" style="margin-top:0; padding:0.5rem 1rem;">Filtrar</button>
+        {% if filtro_data %}
+            <a href="{% url 'core:listar_desembarques' %}"
+               style="padding:0.5rem 1rem; color:#888; align-self:center;">Limpar</a>
+        {% endif %}
+    </form>
+
+    {% if desembarques %}
+    <table style="width:100%; border-collapse:collapse; font-size:0.95rem;">
+        <thead>
+            <tr style="background:#eaf0fb; text-align:left;">
+                <th style="padding:0.6rem;">Data/Hora</th>
+                <th style="padding:0.6rem;">Embarcação</th>
+                <th style="padding:0.6rem;">Espécie</th>
+                <th style="padding:0.6rem; text-align:right;">Qtd (kg)</th>
+                <th style="padding:0.6rem;">NF</th>
+                <th style="padding:0.6rem;">Registrado por</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for d in desembarques %}
+            <tr style="border-bottom:1px solid #eee;">
+                <td style="padding:0.6rem;">{{ d.data_hora|date:"d/m/Y H:i" }}</td>
+                <td style="padding:0.6rem;">{{ d.embarcacao }}</td>
+                <td style="padding:0.6rem;">{{ d.especie }}</td>
+                <td style="padding:0.6rem; text-align:right;">{{ d.quantidade }}</td>
+                <td style="padding:0.6rem;">{{ d.numero_nota_fiscal }}</td>
+                <td style="padding:0.6rem; color:#888;">{{ d.created_by|default:"—" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+        <p style="color:#888; text-align:center; padding:2rem;">
+            {% if filtro_data %}
+                Nenhum desembarque em {{ filtro_data }}.
+            {% else %}
+                Nenhum desembarque registrado ainda.
+            {% endif %}
+        </p>
+    {% endif %}
+</div>
+{% endblock %}

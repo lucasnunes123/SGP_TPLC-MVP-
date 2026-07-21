@@ -1,0 +1,61 @@
+{% extends "core/base.html" %}
+{% block title %}Dashboard — SGEP{% endblock %}
+
+{% block content %}
+
+{# ── KPI Cards ─────────────────────────────────────────────── #}
+<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:1rem; margin-bottom:1.5rem;">
+
+    {% for label, valor, cor in kpis %}
+    <div style="background:white; border-radius:8px; padding:1.2rem 1.5rem;
+                box-shadow:0 2px 6px rgba(0,0,0,0.08); border-left:4px solid {{ cor }};">
+        <div style="font-size:0.8rem; color:#888; text-transform:uppercase; letter-spacing:1px;">{{ label }}</div>
+        <div style="font-size:2rem; font-weight:bold; color:#1a5276; margin-top:0.3rem;">{{ valor }}</div>
+    </div>
+    {% endfor %}
+
+</div>
+
+{# ── Gráfico ────────────────────────────────────────────────── #}
+{% if chart_data != "[]" %}
+<div class="card">
+    <h2 style="margin-bottom:1.5rem;">Estoque por Espécie (kg)</h2>
+    <canvas id="grafico" style="max-height:300px;"></canvas>
+</div>
+{% else %}
+<div class="card" style="text-align:center; color:#888; padding:3rem;">
+    Nenhum lote em estoque ainda. <a href="{% url 'core:registrar_desembarque' %}">Registre o primeiro desembarque.</a>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<script>
+/*
+  Os dados vêm do Django como strings JSON — {{ chart_labels }} e {{ chart_data }}
+  já são arrays JS válidos porque json.dumps() na view os formatou assim.
+*/
+const labels = {{ chart_labels }};
+const data   = {{ chart_data }};
+
+new Chart(document.getElementById('grafico'), {
+    type: 'bar',
+    data: {
+        labels: labels,
+        datasets: [{
+            label: 'kg em estoque',
+            data: data,
+            backgroundColor: '#2980b9',
+            borderRadius: 4,
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true } }
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,223 @@
+from django import forms
+from django.forms import formset_factory
+
+from .models import (
+    Atracacao,
+    Desembarque,
+    Documento,
+    LoteProduto,
+    MovimentacaoEstoque,
+    Processamento,
+    Remessa,
+    Tripulante,
+)
+
+
+class AtracacaoForm(forms.ModelForm):
+    class Meta:
+        model = Atracacao
+        fields = ['embarcacao', 'local_cais', 'data_hora_atracacao', 'responsavel_atracacao', 'telefone_responsavel', 'observacoes']
+        widgets = {
+            'data_hora_atracacao': forms.DateTimeInput(
+                attrs={'type': 'datetime-local'},
+                format='%Y-%m-%dT%H:%M',
+            ),
+        }
+        help_texts = {
+            'local_cais': 'Cais, doca ou ponte de acostagem utilizada.',
+            'responsavel_atracacao': 'Fiscal responsável pela atracação (assina o formulário em papel).',
+        }
+
+
+class TripulanteForm(forms.ModelForm):
+    class Meta:
+        model = Tripulante
+        fields = ['nome_completo', 'cpf_cnpj']
+
+
+# extra=1 → começa com 1 linha em branco; min_num=1 → exige ao menos 1 tripulante
+TripulanteFormSet = formset_factory(TripulanteForm, extra=1, min_num=1, validate_min=True)
+
+
+class DesatracacaoForm(forms.ModelForm):
+    class Meta:
+        model = Atracacao
+        fields = ['data_hora_desatracacao']
+        widgets = {
+            'data_hora_desatracacao': forms.DateTimeInput(
+                attrs={'type': 'datetime-local'},
+                format='%Y-%m-%dT%H:%M',
+            ),
+        }
+
+
+class DesembarqueForm(forms.ModelForm):
+    class Meta:
+        model = Desembarque
+        fields = [
+            'embarcacao', 'especie', 'quantidade', 'data_hora', 'local', 'numero_nota_fiscal',
+            'atracacao', 'hora_termino', 'salao', 'limpeza_inicial', 'limpeza_final',
+            'hidrometro_inicial', 'hidrometro_final', 'veiculo_placa', 'numero_lacre',
+            'peso_caixa_kg', 'quantidade_caixas',
+        ]
+        widgets = {
+            'data_hora': forms.DateTimeInput(
+                attrs={'type': 'datetime-local'},
+                format='%Y-%m-%dT%H:%M',
+            ),
+            'hora_termino': forms.DateTimeInput(
+                attrs={'type': 'datetime-local'},
+                format='%Y-%m-%dT%H:%M',
+            ),
+        }
+        help_texts = {
+            'embarcacao': 'Selecione a embarcação pelo RGP cadastrado.',
+            'especie':    'Espécie principal do lote. Desembarques mistos registre um por espécie.',
+            'quantidade': 'Peso bruto total desembarcado, em kg.',
+            'local':      'Local físico do desembarque (ex: Cais 1, Trapiche Norte).',
+            # numero_nota_fiscal já tem help_text definido no model — será herdado automaticamente
+            'atracacao': 'Atracação vinculada a esta descarga, se já registrada.',
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['atracacao'].required = False
+        self.fields['atracacao'].queryset = Atracacao.objects.order_by('-data_hora_atracacao')
+
+
+class LoteInicialForm(forms.ModelForm):
+    class Meta:
+        model = LoteProduto
+        fields = ['especie', 'peso_liquido', 'qualidade']
+        help_texts = {
+            'especie':      'Confirme a espécie do lote (pode diferir do desembarque em misturas).',
+            'peso_liquido': 'Peso líquido após desconto de gelo e embalagem, em kg.',
+            'qualidade':    'Fresco = sem congelamento. Congelado = já congelado na embarcação.',
+        }
+
+
+class ProcessamentoForm(forms.ModelForm):
+    class Meta:
+        model = Processamento
+        fields = ['tipo_processamento', 'data_hora']
+        widgets = {
+            'data_hora': forms.DateTimeInput(
+                attrs={'type': 'datetime-local'},
+                format='%Y-%m-%dT%H:%M',
+            ),
+        }
+
+
+class LoteGeradoForm(forms.ModelForm):
+    """
+    Formulário para um único lote gerado pelo processamento.
+    Usado dentro do LoteGeradoFormSet — cada linha da tabela é uma instância.
+    """
+    class Meta:
+        model = LoteProduto
+        fields = ['especie', 'peso_liquido', 'qualidade']
+
+
+# formset_factory transforma LoteGeradoForm em um "conjunto de formulários".
+# extra=1   → começa com 1 linha em branco
+# min_num=1 → exige pelo menos 1 lote gerado
+# validate_min=True → valida o min_num no POST
+LoteGeradoFormSet = formset_factory(LoteGeradoForm, extra=1, min_num=1, validate_min=True)
+
+
+class RemessaForm(forms.ModelForm):
+    """
+    ManyToManyField vira um ModelMultipleChoiceField automaticamente.
+    Filtramos só lotes 'No Estoque' — não faz sentido expedir o que já saiu.
+    CheckboxSelectMultiple troca o <select múltiplo> por checkboxes visuais.
+    """
+    lotes = forms.ModelMultipleChoiceField(
+        queryset=LoteProduto.objects.filter(status_estoque='N').select_related('especie'),
+        widget=forms.CheckboxSelectMultiple,
+        label='Lotes a expedir',
+        help_text='Selecione todos os lotes que saem nesta remessa.',
+    )
+
+    class Meta:
+        model = Remessa
+        fields = [
+            'lotes', 'data_hora_saida', 'destinatario_sif', 'nome_comprador',
+            'nota_fiscal_saida', 'dados_transporte', 'tipo_veiculo', 'placa_veiculo', 'numero_lacre',
+        ]
+        widgets = {
+            'data_hora_saida': forms.DateTimeInput(
+                attrs={'type': 'datetime-local'},
+                format='%Y-%m-%dT%H:%M',
+            ),
+        }
+        help_texts = {
+            'nota_fiscal_saida': 'Número da NF-e de saída emitida pelo terminal.',
+            'dados_transporte':  'Transportadora, placa do veículo e nome do motorista.',
+            'destinatario_sif':  'Deixe em branco para venda avulsa no salão (preencha Nome do Comprador).',
+        }
+
+    def clean(self):
+        cleaned = super().clean()
+        destinatario = cleaned.get('destinatario_sif')
+        nome_comprador = (cleaned.get('nome_comprador') or '').strip()
+        if not destinatario and not nome_comprador:
+            raise forms.ValidationError(
+                'Informe o destinatário SIF ou o Nome do Comprador (venda avulsa).'
+            )
+        return cleaned
+
+
+class DocumentoForm(forms.ModelForm):
+    """
+    Documento é opcional na criação de uma remessa.
+    clean() garante que o documento tenha ao menos um vínculo (remessa ou lote).
+    Como aqui o documento é sempre criado junto à remessa, o vínculo é garantido
+    pela view — o clean() funciona como segunda linha de defesa.
+    """
+    class Meta:
+        model = Documento
+        fields = ['tipo_documento', 'numeracao', 'data_emissao']
+        widgets = {
+            'data_emissao': forms.DateTimeInput(
+                attrs={'type': 'datetime-local'},
+                format='%Y-%m-%dT%H:%M',
+            ),
+        }
+
+    def clean(self):
+        """
+        clean() é chamado por is_valid() após validar cada campo individualmente.
+        Aqui fazemos validação cruzada: exigimos ao menos numeracao preenchida
+        (se o form foi enviado, o operador quis criar um documento).
+        A associação à remessa é feita pela view após salvar.
+        """
+        cleaned = super().clean()
+        numeracao = cleaned.get('numeracao', '').strip()
+        tipo = cleaned.get('tipo_documento')
+        if tipo and not numeracao:
+            raise forms.ValidationError(
+                'Informe a numeração do documento %(tipo)s.',
+                params={'tipo': tipo},
+            )
+        return cleaned
+
+
+class MovimentacaoEstoqueForm(forms.ModelForm):
+    class Meta:
+        model = MovimentacaoEstoque
+        fields = ['tipo_movimentacao', 'local', 'temperatura_c', 'data_hora']
+        widgets = {
+            'data_hora': forms.DateTimeInput(
+                attrs={'type': 'datetime-local'},
+                format='%Y-%m-%dT%H:%M',
+            ),
+        }
+        help_texts = {
+            'local':        'Local de destino (câmara, corredor) onde o lote será armazenado.',
+            'temperatura_c': 'Temperatura registrada no momento da movimentação (opcional).',
+            'tipo_movimentacao': (
+                'Entrada = chegou ao estoque. '
+                'Transferência = mudou de local. '
+                'Saída = saiu do terminal.'
+            ),
+        }

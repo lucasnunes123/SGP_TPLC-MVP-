@@ -1,0 +1,20 @@
+{% extends "core/base.html" %}
+
+{% block title %}Login — SGEP{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:400px; margin:0 auto;">
+    <h2>Entrar no SGEP</h2>
+    <form method="post">
+        {% csrf_token %}
+        {% for field in form %}
+            <div class="form-group">
+                {{ field.label_tag }}
+                {{ field }}
+                {{ field.errors }}
+            </div>
+        {% endfor %}
+        <button type="submit" class="btn" style="width:100%">Entrar</button>
+    </form>
+</div>
+{% endblock %}
