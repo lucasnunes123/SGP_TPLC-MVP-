@@ -1,10 +1,13 @@
 {% extends "core/base.html" %}
+{% load static %}
 
 {% block title %}Login — SGEP{% endblock %}
 
 {% block content %}
 <div class="card" style="max-width:400px; margin:0 auto;">
-    <h2>Entrar no SGEP</h2>
+    <img src="{% static 'core/img/logo_peixe.png' %}" alt="Logo SGEP"
+         style="display:block; margin:0 auto 1.5rem; max-width:120px;">
+    <h2 style="text-align:center;">Entrar no SGEP</h2>
     <form method="post">
         {% csrf_token %}
         {% for field in form %}

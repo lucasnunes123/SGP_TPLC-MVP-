@@ -5,14 +5,78 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}SGEP Porto Piauí{% endblock %}</title>
     <style>
+        :root {
+            --brand: #23592a;
+            --brand-dark: #1a4320;
+            --accent: #7ff063;
+            --primary: #1a5276;
+        }
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { font-family: sans-serif; background: #f4f6f8; color: #333; }
+
         header {
-            background: #23592a; color: white;
-            padding: 1rem 2rem; display: flex;
+            background: var(--brand); color: white;
+            padding: 0.7rem 2rem; display: flex;
             justify-content: space-between; align-items: center;
+            gap: 1rem; position: sticky; top: 0; z-index: 100;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
         }
-        header a { color: #ffffff; text-decoration: none; font-size: 0.9rem; }
+        .brand { display: flex; align-items: center; gap: 0.6rem; white-space: nowrap; }
+        .brand-logo {
+            width: 34px; height: 34px; border-radius: 50%;
+            background: var(--brand-dark); display: flex;
+            align-items: center; justify-content: center;
+            font-size: 1.1rem; flex-shrink: 0;
+        }
+        .brand-text { font-size: 0.95rem; line-height: 1.2; }
+        .brand-text small { display: block; font-weight: normal; opacity: 0.75; font-size: 0.7rem; }
+
+        .nav-toggle { display: none; }
+        .nav-toggle-label {
+            display: none; cursor: pointer; color: white;
+            font-size: 1.4rem; line-height: 1; padding: 0.3rem;
+        }
+
+        nav.main-nav {
+            display: flex; gap: 0.3rem; align-items: center;
+            flex-wrap: wrap; justify-content: flex-end;
+        }
+        nav.main-nav a {
+            color: #ffffff; text-decoration: none; font-size: 0.85rem;
+            padding: 0.45rem 0.8rem; border-radius: 20px;
+            transition: background 0.15s ease, color 0.15s ease;
+            white-space: nowrap;
+        }
+        nav.main-nav a:hover { background: rgba(255,255,255,0.15); }
+        nav.main-nav a.active { background: white; color: var(--brand); font-weight: bold; }
+        nav.main-nav a.btn-new {
+            background: var(--accent); color: #1a4320; font-weight: bold;
+        }
+        nav.main-nav a.btn-new:hover { background: #6ed94f; }
+
+        .nav-divider { width: 1px; height: 1.4rem; background: rgba(255,255,255,0.25); margin: 0 0.3rem; }
+        .nav-user { display: flex; align-items: center; gap: 0.5rem; }
+        .nav-user .username { color: var(--accent); font-size: 0.85rem; font-weight: bold; }
+        nav.main-nav a.btn-logout {
+            border: 1px solid rgba(255,255,255,0.4);
+        }
+        nav.main-nav a.btn-logout:hover { background: rgba(255,255,255,0.15); }
+
+        @media (max-width: 900px) {
+            .nav-toggle-label { display: block; }
+            nav.main-nav {
+                display: none; width: 100%;
+                flex-direction: column; align-items: stretch;
+                background: var(--brand-dark);
+                position: absolute; top: 100%; left: 0; right: 0;
+                padding: 0.5rem 1rem 1rem; box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            }
+            nav.main-nav a { padding: 0.7rem 0.5rem; border-radius: 6px; }
+            .nav-divider { display: none; }
+            .nav-user { padding: 0.7rem 0.5rem 0.2rem; }
+            .nav-toggle:checked ~ nav.main-nav { display: flex; }
+        }
+
         main { max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
         .card {
             background: white; border-radius: 8px;
@@ -46,19 +110,30 @@
 </head>
 <body>
     <header>
-        <strong>SGEP — Terminal Pesqueiro Porto Piauí</strong>
+        <a href="{% url 'core:dashboard' %}" class="brand" style="text-decoration:none; color:white;">
+            <span class="brand-logo">🐟</span>
+            <span class="brand-text">SGEP<small>Terminal Pesqueiro Porto Piauí</small></span>
+        </a>
         {% if user.is_authenticated %}
-            <nav style="display:flex; gap:1.5rem; align-items:center;">
-                <a href="{% url 'core:dashboard' %}">Início</a>
-                <a href="{% url 'core:listar_atracacoes' %}">Atracações</a>
-                <a href="{% url 'core:listar_desembarques' %}">Desembarques</a>
-                <a href="{% url 'core:listar_lotes' %}">Lotes</a>
-                <a href="{% url 'core:listar_remessas' %}">Remessas</a>
-                <a href="{% url 'core:relatorio_volumes' %}">Relatórios</a>
-                <a href="{% url 'core:registrar_desembarque' %}">+ Novo</a>
-                <span style="color:#7ff063;">{{ user.username }}</span>
-                <a href="{% url 'logout' %}">Sair</a>
+            {% with url_name=request.resolver_match.url_name %}
+            <input type="checkbox" id="nav-toggle" class="nav-toggle">
+            <label for="nav-toggle" class="nav-toggle-label">&#9776;</label>
+            <nav class="main-nav">
+                <a href="{% url 'core:dashboard' %}" class="{% if url_name == 'dashboard' %}active{% endif %}">Início</a>
+                <a href="{% url 'core:listar_atracacoes' %}" class="{% if url_name in 'listar_atracacoes,detalhe_atracacao,registrar_atracacao,desatracar' %}active{% endif %}">Atracações</a>
+                <a href="{% url 'core:listar_desembarques' %}" class="{% if url_name == 'listar_desembarques' %}active{% endif %}">Desembarques</a>
+                <a href="{% url 'core:listar_lotes' %}" class="{% if url_name in 'listar_lotes,detalhe_lote,registrar_movimentacao,registrar_processamento' %}active{% endif %}">Lotes</a>
+                <a href="{% url 'core:listar_remessas' %}" class="{% if url_name in 'listar_remessas,detalhe_remessa,registrar_remessa' %}active{% endif %}">Remessas</a>
+                <a href="{% url 'core:relatorio_volumes' %}" class="{% if url_name == 'relatorio_volumes' %}active{% endif %}">Rel. Volumes</a>
+                <a href="{% url 'core:relatorio_estoque' %}" class="{% if url_name == 'relatorio_estoque' %}active{% endif %}">Rel. Estoque</a>
+                <a href="{% url 'core:registrar_desembarque' %}" class="btn-new">+ Novo</a>
+                <span class="nav-divider"></span>
+                <div class="nav-user">
+                    <span class="username">{{ user.username }}</span>
+                    <a href="{% url 'logout' %}" class="btn-logout">Sair</a>
+                </div>
             </nav>
+            {% endwith %}
         {% endif %}
     </header>
     <main>
