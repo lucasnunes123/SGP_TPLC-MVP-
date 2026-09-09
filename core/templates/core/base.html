@@ -57,10 +57,21 @@
         .nav-divider { width: 1px; height: 1.4rem; background: rgba(255,255,255,0.25); margin: 0 0.3rem; }
         .nav-user { display: flex; align-items: center; gap: 0.5rem; }
         .nav-user .username { color: var(--accent); font-size: 0.85rem; font-weight: bold; }
-        nav.main-nav a.btn-logout {
+        nav.main-nav a.btn-logout,
+        nav.main-nav button.btn-logout {
             border: 1px solid rgba(255,255,255,0.4);
         }
-        nav.main-nav a.btn-logout:hover { background: rgba(255,255,255,0.15); }
+        nav.main-nav a.btn-logout:hover,
+        nav.main-nav button.btn-logout:hover { background: rgba(255,255,255,0.15); }
+        form.logout-form {
+            display: inline; margin: 0;
+        }
+        nav.main-nav button.btn-logout {
+            background: none; color: #ffffff; font-size: 0.85rem;
+            padding: 0.45rem 0.8rem; border-radius: 20px;
+            font-family: inherit; cursor: pointer;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
 
         @media (max-width: 900px) {
             .nav-toggle-label { display: block; }
@@ -72,6 +83,7 @@
                 padding: 0.5rem 1rem 1rem; box-shadow: 0 4px 8px rgba(0,0,0,0.2);
             }
             nav.main-nav a { padding: 0.7rem 0.5rem; border-radius: 6px; }
+            nav.main-nav button.btn-logout { padding: 0.7rem 0.5rem; border-radius: 6px; width: 100%; text-align: left; }
             .nav-divider { display: none; }
             .nav-user { padding: 0.7rem 0.5rem 0.2rem; }
             .nav-toggle:checked ~ nav.main-nav { display: flex; }
@@ -130,7 +142,10 @@
                 <span class="nav-divider"></span>
                 <div class="nav-user">
                     <span class="username">{{ user.username }}</span>
-                    <a href="{% url 'logout' %}" class="btn-logout">Sair</a>
+                    <form action="{% url 'logout' %}" method="post" class="logout-form">
+                        {% csrf_token %}
+                        <button type="submit" class="btn-logout">Sair</button>
+                    </form>
                 </div>
             </nav>
             {% endwith %}
