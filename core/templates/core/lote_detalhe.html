@@ -39,7 +39,8 @@
 
     <p class="section-title">Origem — Desembarque</p>
     <table style="width:100%; font-size:0.95rem; margin-bottom:1rem;">
-        <tr><td style="padding:0.4rem; color:#888; width:180px;">Embarcação</td><td>{{ lote.desembarque.embarcacao }}</td></tr>
+        <tr><td style="padding:0.4rem; color:#888; width:180px;">Origem</td><td>{{ lote.desembarque.origem_display }}</td></tr>
+        <tr><td style="padding:0.4rem; color:#888; width:180px;">Fornecedor</td><td>{{ lote.desembarque.fornecedor|default:"—" }}</td></tr>
         <tr><td style="padding:0.4rem; color:#888;">Data/Hora</td><td>{{ lote.desembarque.data_hora|date:"d/m/Y H:i" }}</td></tr>
         <tr><td style="padding:0.4rem; color:#888;">Local</td><td>{{ lote.desembarque.local }}</td></tr>
         <tr><td style="padding:0.4rem; color:#888;">Nota Fiscal</td><td>{{ lote.desembarque.numero_nota_fiscal|default:"—" }}</td></tr>

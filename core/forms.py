@@ -5,6 +5,7 @@ from .models import (
     Atracacao,
     Desembarque,
     Documento,
+    Fornecedor,
     LoteProduto,
     MovimentacaoEstoque,
     Processamento,
@@ -55,7 +56,7 @@ class DesembarqueForm(forms.ModelForm):
     class Meta:
         model = Desembarque
         fields = [
-            'embarcacao', 'especie', 'quantidade', 'data_hora', 'local', 'numero_nota_fiscal',
+            'tipo_origem', 'embarcacao', 'fornecedor', 'motorista_nome', 'especie', 'quantidade', 'data_hora', 'local', 'numero_nota_fiscal',
             'atracacao', 'hora_termino', 'salao', 'limpeza_inicial', 'limpeza_final',
             'hidrometro_inicial', 'hidrometro_final', 'veiculo_placa', 'numero_lacre',
             'peso_caixa_kg', 'quantidade_caixas',
@@ -71,7 +72,8 @@ class DesembarqueForm(forms.ModelForm):
             ),
         }
         help_texts = {
-            'embarcacao': 'Selecione a embarcação pelo RGP cadastrado.',
+            'embarcacao': 'Chegada por embarcação: selecione o barco pelo RGP cadastrado.',
+            'fornecedor': 'Chegada por caminhão: obrigatório. Por embarcação: opcional (usa o dono do barco).',
             'especie':    'Espécie principal do lote. Desembarques mistos registre um por espécie.',
             'quantidade': 'Peso bruto total desembarcado, em kg.',
             'local':      'Local físico do desembarque (ex: Cais 1, Trapiche Norte).',
@@ -83,6 +85,12 @@ class DesembarqueForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields['atracacao'].required = False
         self.fields['atracacao'].queryset = Atracacao.objects.order_by('-data_hora_atracacao')
+        self.fields['fornecedor'].queryset = Fornecedor.objects.filter(ativo=True)
+        # Envio sem 'tipo_origem' (formulário antigo/integração) = chegada por embarcação, como antes
+        self.fields['tipo_origem'].required = False
+
+    def clean_tipo_origem(self):
+        return self.cleaned_data.get('tipo_origem') or Desembarque.ORIGEM_EMBARCACAO
 
 
 class LoteInicialForm(forms.ModelForm):
