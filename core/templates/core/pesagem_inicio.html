@@ -1,0 +1,54 @@
+{% extends "core/base.html" %}
+
+{% block title %}Pesagem — SGEP{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>Pesagem</h2>
+
+    <div class="abas" role="tablist">
+        {% for valor, rotulo in tipos %}
+            <a href="?tipo={{ valor }}" class="aba {% if valor == tipo %}aba-ativa{% endif %}" role="tab"
+               aria-selected="{% if valor == tipo %}true{% else %}false{% endif %}">{{ rotulo }}</a>
+        {% endfor %}
+    </div>
+
+    <form method="get" class="leitura">
+        <input type="hidden" name="tipo" value="{{ tipo }}">
+        <label for="codigo">Leia o QR Code da etiqueta do lote ou digite o código</label>
+        <div class="leitura-linha">
+            <input type="text" id="codigo" name="codigo" autofocus autocomplete="off"
+                   placeholder="Ex.: 20261116-RGP001-0001">
+            <button type="submit" class="btn" style="margin-top:0;">Abrir</button>
+        </div>
+    </form>
+
+    <p class="section-title">Lotes recentes em estoque</p>
+    {% if lotes_recentes %}
+    <div class="lista-lotes">
+        {% for lote in lotes_recentes %}
+            <a href="{% url 'core:registrar_pesagem' lote.pk tipo %}" class="lote-item">
+                <strong>{{ lote.codigo_lote }}</strong>
+                <span>{{ lote.especie }} · {{ lote.desembarque.origem_display }}</span>
+            </a>
+        {% endfor %}
+    </div>
+    {% else %}
+        <p style="color:#888;">Nenhum lote em estoque. Registre um desembarque primeiro.</p>
+    {% endif %}
+</div>
+
+<style>
+    .abas { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+    .aba { padding: 0.6rem 1.2rem; border-radius: 20px; background: #f4f6f8; color: #333; text-decoration: none; font-weight: bold; }
+    .aba-ativa { background: #1a5276; color: white; }
+    .leitura label { margin-bottom: 0.5rem; }
+    .leitura-linha { display: flex; gap: 0.5rem; }
+    .leitura-linha input { font-size: 1.3rem; padding: 0.8rem; }
+    .lista-lotes { display: grid; gap: 0.5rem; }
+    .lote-item { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.9rem 1rem; border: 1px solid #ddd;
+                 border-radius: 6px; text-decoration: none; color: #333; min-height: 44px; }
+    .lote-item:hover, .lote-item:focus { border-color: #1a5276; background: #f8fafc; }
+    .lote-item span { font-size: 0.85rem; color: #666; }
+</style>
+{% endblock %}

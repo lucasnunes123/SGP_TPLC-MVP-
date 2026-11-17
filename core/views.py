@@ -234,6 +234,7 @@ def detalhe_lote(request, pk):
             'processamentos_origem__lote_resultado',
             'processamentos_gerados__lote_origem',
             'documentos',
+            'pesagens__especie', 'pesagens__classificacao', 'pesagens__recipiente', 'pesagens__tunel',
         ),
         pk=pk,
     )

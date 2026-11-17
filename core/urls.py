@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import views, views_industria
 
 # app_name cria um "namespace" — permite chamar URLs como 'core:registrar_desembarque'
 # em vez de só 'registrar_desembarque', evitando conflitos entre apps
@@ -27,4 +27,10 @@ urlpatterns = [
 
     path('relatorios/volumes/', views.relatorio_volumes, name='relatorio_volumes'),
     path('relatorios/estoque/', views.relatorio_estoque, name='relatorio_estoque'),
+    path('relatorios/rendimento/', views_industria.relatorio_rendimento, name='relatorio_rendimento'),
+
+    # ── Fluxo industrial ──
+    path('pesagem/', views_industria.pesagem_inicio, name='pesagem_inicio'),
+    path('lotes/<int:pk>/pesagem/<str:tipo>/', views_industria.registrar_pesagem_view, name='registrar_pesagem'),
+    path('pesagens/<int:pk>/excluir/', views_industria.excluir_pesagem_view, name='excluir_pesagem'),
 ]

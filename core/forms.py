@@ -2,13 +2,17 @@ from django import forms
 from django.forms import formset_factory
 
 from .models import (
+    Armazenamento,
     Atracacao,
+    Classificacao,
     Desembarque,
     Documento,
     Fornecedor,
     LoteProduto,
     MovimentacaoEstoque,
+    Pesagem,
     Processamento,
+    Recipiente,
     Remessa,
     Tripulante,
 )
@@ -229,3 +233,44 @@ class MovimentacaoEstoqueForm(forms.ModelForm):
                 'Saída = saiu do terminal.'
             ),
         }
+
+class PesagemForm(forms.ModelForm):
+    """
+    Formulário de balança. `lote` e `tipo` vêm da URL e já estão na instância
+    (instance=Pesagem(lote=..., tipo=...)), por isso não aparecem como campos.
+    data_hora é o momento do registro: o operador não digita hora.
+    """
+    class Meta:
+        model = Pesagem
+        fields = [
+            'especie', 'classificacao', 'linha', 'recipiente', 'quantidade_recipientes',
+            'peso_bruto', 'temperatura_c', 'tunel', 'foto',
+        ]
+        widgets = {
+            # inputmode="decimal" abre o teclado numérico no tablet
+            'peso_bruto': forms.NumberInput(attrs={'step': '0.001', 'inputmode': 'decimal', 'autofocus': True}),
+            'temperatura_c': forms.NumberInput(attrs={'step': '0.1', 'inputmode': 'decimal'}),
+            'quantidade_recipientes': forms.NumberInput(attrs={'min': '1', 'inputmode': 'numeric'}),
+            # capture="environment" abre direto a câmera traseira no tablet/celular
+            'foto': forms.ClearableFileInput(attrs={'accept': 'image/*', 'capture': 'environment'}),
+        }
+        help_texts = {
+            'peso_bruto': 'Peso mostrado na balança, com os recipientes.',
+            'quantidade_recipientes': 'Quantos recipientes estão na balança (a tara é multiplicada por este número).',
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['classificacao'].queryset = Classificacao.objects.filter(ativo=True)
+        self.fields['recipiente'].queryset = Recipiente.objects.filter(ativo=True)
+
+        if self.instance.tipo == Pesagem.TIPO_POS:
+            # No salão o peixe já foi classificado e segue para um túnel
+            self.fields['classificacao'].required = True
+            self.fields['tunel'].queryset = Armazenamento.objects.filter(tipo='TU')
+        else:
+            # Entrada na linha: ainda não há classificação final nem túnel
+            del self.fields['tunel']
+
+        if not self.is_bound and self.instance.lote_id and not self.initial.get('especie'):
+            self.initial['especie'] = self.instance.lote.especie_id

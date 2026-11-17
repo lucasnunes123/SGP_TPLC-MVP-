@@ -1,0 +1,119 @@
+{% extends "core/base.html" %}
+
+{% block title %}Relatório de Rendimento — SGEP{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>Relatório de Rendimento</h2>
+    <p style="color:#666; margin-bottom:1.5rem;">
+        Rendimento = peso líquido pós-processamento ÷ peso líquido de entrada na linha.
+    </p>
+
+    <form method="get" class="filtro">
+        <div class="form-group">
+            <label for="inicio">De</label>
+            <input type="date" id="inicio" name="inicio" value="{{ data_inicio }}">
+        </div>
+        <div class="form-group">
+            <label for="fim">Até</label>
+            <input type="date" id="fim" name="fim" value="{{ data_fim }}">
+        </div>
+        <div class="filtro-botoes">
+            <button type="submit" class="btn" style="margin-top:0;">Filtrar</button>
+            <a href="?inicio={{ data_inicio }}&fim={{ data_fim }}&csv=1" class="btn btn-secundario">Exportar CSV</a>
+        </div>
+    </form>
+
+    <div class="resumo-pesagem">
+        <div class="resumo-item"><span class="resumo-rotulo">Entrada</span><span class="resumo-valor">{{ total_entrada|floatformat:"1g" }} kg</span></div>
+        <div class="resumo-item"><span class="resumo-rotulo">Processado</span><span class="resumo-valor">{{ total_processado|floatformat:"1g" }} kg</span></div>
+        <div class="resumo-item resumo-destaque"><span class="resumo-rotulo">Rendimento geral</span>
+            <span class="resumo-valor">{% if total_rendimento is not None %}{{ total_rendimento|floatformat:"2g" }} %{% else %}—{% endif %}</span></div>
+    </div>
+
+    <p class="section-title">Por espécie</p>
+    {% if por_especie %}
+    <div class="tabela-rolavel">
+    <table class="tabela">
+        <thead><tr><th>Espécie</th><th class="num">Entrada (kg)</th><th class="num">Processado (kg)</th><th class="num">Rendimento</th></tr></thead>
+        <tbody>
+        {% for l in por_especie %}
+            <tr>
+                <td>{{ l.especie__nome_comum }}</td>
+                <td class="num">{{ l.entrada|default:0|floatformat:"1g" }}</td>
+                <td class="num">{{ l.processado|default:0|floatformat:"1g" }}</td>
+                <td class="num">
+                    {% if l.rendimento is not None %}
+                        <span class="barra" style="--pct: {{ l.rendimento|floatformat:0 }}%;"></span>
+                        <strong>{{ l.rendimento|floatformat:"2g" }} %</strong>
+                    {% else %}—{% endif %}
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}
+        <p style="color:#888;">Nenhuma pesagem no período.</p>
+    {% endif %}
+
+    {% if por_classificacao %}
+    <p class="section-title">Saída do salão por classificação</p>
+    <div class="tabela-rolavel">
+    <table class="tabela">
+        <thead><tr><th>Espécie</th><th>Classificação</th><th class="num">kg</th><th class="num">% do processado</th></tr></thead>
+        <tbody>
+        {% for l in por_classificacao %}
+            <tr>
+                <td>{{ l.especie__nome_comum }}</td>
+                <td>{{ l.grupo_display }}{% if l.classificacao__descricao %} — {{ l.classificacao__descricao }}{% endif %}</td>
+                <td class="num">{{ l.kg|floatformat:"1g" }}</td>
+                <td class="num">{% if l.percentual is not None %}{{ l.percentual|floatformat:"1g" }} %{% else %}—{% endif %}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% endif %}
+
+    {% if por_lote %}
+    <p class="section-title">Por lote</p>
+    <div class="tabela-rolavel">
+    <table class="tabela">
+        <thead><tr><th>Lote</th><th>Espécie</th><th class="num">Entrada (kg)</th><th class="num">Processado (kg)</th><th class="num">Rendimento</th></tr></thead>
+        <tbody>
+        {% for l in por_lote %}
+            <tr>
+                <td><a href="{% url 'core:detalhe_lote' l.lote_id %}">{{ l.lote__codigo_lote }}</a></td>
+                <td>{{ l.lote__especie__nome_comum }}</td>
+                <td class="num">{{ l.entrada|default:0|floatformat:"1g" }}</td>
+                <td class="num">{{ l.processado|default:0|floatformat:"1g" }}</td>
+                <td class="num">{% if l.rendimento is not None %}{{ l.rendimento|floatformat:"2g" }} %{% else %}<span style="color:#888;">sem entrada</span>{% endif %}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% endif %}
+</div>
+
+<style>
+    .filtro { display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-end; margin-bottom: 1.5rem; }
+    .filtro .form-group { margin-bottom: 0; min-width: 160px; flex: 1; }
+    .filtro-botoes { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .btn-secundario { background: white; color: #1a5276; border: 1px solid #1a5276; text-decoration: none; margin-top: 0; display: inline-block; }
+    .btn-secundario:hover { background: #eaf0fb; }
+    .resumo-pesagem { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+    .resumo-item { background: #f4f6f8; border-radius: 6px; padding: 0.75rem 1rem; }
+    .resumo-destaque { background: #eaf0fb; }
+    .resumo-rotulo { display: block; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; color: #666; }
+    .resumo-valor { font-size: 1.4rem; font-weight: bold; color: #1a5276; font-variant-numeric: tabular-nums; }
+    .tabela-rolavel { overflow-x: auto; margin-bottom: 1rem; }
+    .tabela { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    .tabela th { background: #eaf0fb; padding: 0.5rem; text-align: left; white-space: nowrap; }
+    .tabela td { padding: 0.5rem; border-bottom: 1px solid #eee; }
+    .tabela .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .barra { display: inline-block; width: 60px; height: 8px; border-radius: 4px; margin-right: 0.4rem; vertical-align: middle;
+             background: linear-gradient(to right, #1a5276 var(--pct), #e5e8eb var(--pct)); }
+</style>
+{% endblock %}

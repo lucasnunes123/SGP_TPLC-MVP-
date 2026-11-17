@@ -118,6 +118,10 @@
             background: #d5f5e3; border: 1px solid #27ae60;
             border-radius: 6px; padding: 1rem; margin-bottom: 1rem; color: #1e8449;
         }
+        .alert-error {
+            background: #fdedec; border: 1px solid #c0392b;
+            border-radius: 6px; padding: 1rem; margin-bottom: 1rem; color: #922b21;
+        }
     </style>
 </head>
 <body>
@@ -135,9 +139,11 @@
                 <a href="{% url 'core:listar_atracacoes' %}" class="{% if url_name in 'listar_atracacoes,detalhe_atracacao,registrar_atracacao,desatracar' %}active{% endif %}">Atracações</a>
                 <a href="{% url 'core:listar_desembarques' %}" class="{% if url_name == 'listar_desembarques' %}active{% endif %}">Desembarques</a>
                 <a href="{% url 'core:listar_lotes' %}" class="{% if url_name in 'listar_lotes,detalhe_lote,registrar_movimentacao,registrar_processamento' %}active{% endif %}">Lotes</a>
+                <a href="{% url 'core:pesagem_inicio' %}" class="{% if url_name in 'pesagem_inicio,registrar_pesagem' %}active{% endif %}">Pesagem</a>
                 <a href="{% url 'core:listar_remessas' %}" class="{% if url_name in 'listar_remessas,detalhe_remessa,registrar_remessa' %}active{% endif %}">Remessas</a>
                 <a href="{% url 'core:relatorio_volumes' %}" class="{% if url_name == 'relatorio_volumes' %}active{% endif %}">Rel. Volumes</a>
                 <a href="{% url 'core:relatorio_estoque' %}" class="{% if url_name == 'relatorio_estoque' %}active{% endif %}">Rel. Estoque</a>
+                <a href="{% url 'core:relatorio_rendimento' %}" class="{% if url_name == 'relatorio_rendimento' %}active{% endif %}">Rel. Rendimento</a>
                 <a href="{% url 'core:registrar_desembarque' %}" class="btn-new">+ Novo</a>
                 <span class="nav-divider"></span>
                 <div class="nav-user">
@@ -152,6 +158,9 @@
         {% endif %}
     </header>
     <main>
+        {% for message in messages %}
+            <div class="{% if message.tags == 'error' %}alert-error{% else %}alert-success{% endif %}" role="status">{{ message }}</div>
+        {% endfor %}
         {% block content %}{% endblock %}
     </main>
 {% block scripts %}{% endblock %}

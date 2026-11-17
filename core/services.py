@@ -77,6 +77,45 @@ def gerar_numero_caixa():
     return f"{proximo_numero('caixa'):010d}"
 
 
+# ── PESAGEM ─────────────────────────────────────────────────────────────────
+
+def registrar_pesagem(pesagem, usuario):
+    """
+    Grava uma pesagem já validada pelo formulário (peso, tara etc.), aplicando
+    as regras de sequência do processo.
+    """
+    lote = pesagem.lote
+    if lote.status_estoque == 'E':
+        raise OperacaoBloqueada(f'Lote {lote} já foi expedido; não aceita novas pesagens.')
+    if pesagem.tipo == Pesagem.TIPO_POS:
+        if not lote.pesagens.filter(tipo=Pesagem.TIPO_ENTRADA).exists():
+            raise OperacaoBloqueada(
+                f'Registre a pesagem de entrada do lote {lote} antes da pesagem pós-processamento.'
+            )
+        if pesagem.tunel_id and FechamentoTunel.objects.filter(lote=lote, tunel=pesagem.tunel).exists():
+            raise OperacaoBloqueada(f'O lote {lote} já foi fechado no túnel {pesagem.tunel}.')
+    pesagem.created_by = usuario
+    pesagem.save()
+    return pesagem
+
+
+@transaction.atomic
+def excluir_pesagem(pesagem):
+    """Remove uma pesagem lançada errada, desde que não quebre a sequência."""
+    lote = pesagem.lote
+    if pesagem.tunel_id and FechamentoTunel.objects.filter(lote=lote, tunel=pesagem.tunel).exists():
+        raise OperacaoBloqueada('Túnel já fechado para este lote; a pesagem não pode mais ser excluída.')
+    if pesagem.tipo == Pesagem.TIPO_ENTRADA:
+        outras_entradas = lote.pesagens.filter(tipo=Pesagem.TIPO_ENTRADA).exclude(pk=pesagem.pk).exists()
+        tem_pos = lote.pesagens.filter(tipo=Pesagem.TIPO_POS).exists()
+        if tem_pos and not outras_entradas:
+            raise OperacaoBloqueada(
+                'Esta é a única pesagem de entrada e já há pesagens pós-processamento. '
+                'Exclua as pós-processamento primeiro.'
+            )
+    pesagem.delete()
+
+
 # ── TÚNEL DE CONGELAMENTO ───────────────────────────────────────────────────
 
 def fechar_lote_tunel(lote, tunel, usuario, data_hora=None, temperatura_final_c=None):

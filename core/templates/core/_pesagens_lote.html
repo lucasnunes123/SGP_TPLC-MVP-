@@ -1,0 +1,94 @@
+{% comment %}
+Resumo de pesagens de um lote. Usado na tela da balança e no detalhe do lote.
+Variáveis: lote, pesagens, voltar (tipo de pesagem para onde voltar após excluir; vazio = detalhe do lote)
+{% endcomment %}
+<div class="resumo-pesagem">
+    <div class="resumo-item">
+        <span class="resumo-rotulo">Entrada</span>
+        <span class="resumo-valor">{{ lote.peso_entrada_kg|floatformat:"1g" }} kg</span>
+    </div>
+    <div class="resumo-item">
+        <span class="resumo-rotulo">Processado</span>
+        <span class="resumo-valor">{{ lote.peso_processado_kg|floatformat:"1g" }} kg</span>
+    </div>
+    <div class="resumo-item resumo-destaque">
+        <span class="resumo-rotulo">Rendimento</span>
+        <span class="resumo-valor">
+            {% if lote.rendimento_percentual is not None %}{{ lote.rendimento_percentual|floatformat:"2g" }} %{% else %}—{% endif %}
+        </span>
+    </div>
+</div>
+
+{% if pesagens %}
+<div class="tabela-rolavel">
+<table class="tabela">
+    <thead>
+        <tr>
+            <th>Hora</th>
+            <th>Tipo</th>
+            <th>Espécie / Classificação</th>
+            <th>Recipientes</th>
+            <th class="num">Bruto</th>
+            <th class="num">Tara</th>
+            <th class="num">Líquido</th>
+            <th>Túnel</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for p in pesagens %}
+        <tr>
+            <td>{{ p.data_hora|date:"d/m H:i" }}</td>
+            <td><span class="tag {% if p.tipo == 'ENT' %}tag-ent{% else %}tag-pos{% endif %}">{% if p.tipo == 'ENT' %}Entrada{% else %}Pós{% endif %}</span></td>
+            <td>{{ p.especie }}{% if p.classificacao %}<br><small>{{ p.classificacao }}</small>{% endif %}</td>
+            <td>{% if p.recipiente %}{{ p.quantidade_recipientes }} × {{ p.recipiente.nome }}{% else %}—{% endif %}</td>
+            <td class="num">{{ p.peso_bruto|floatformat:"3g" }}</td>
+            <td class="num">{{ p.tara_total|floatformat:"3g" }}</td>
+            <td class="num"><strong>{{ p.peso_liquido|floatformat:"3g" }}</strong></td>
+            <td>{{ p.tunel|default:"—" }}</td>
+            <td class="acoes">
+                {% if p.foto %}<a href="{{ p.foto.url }}" target="_blank" rel="noopener">foto</a>{% endif %}
+                {% if perms.core.delete_pesagem %}
+                <form method="post" action="{% url 'core:excluir_pesagem' p.pk %}" class="form-excluir"
+                      data-confirmar="Excluir a pesagem de {{ p.peso_liquido }} kg?">
+                    {% csrf_token %}
+                    <input type="hidden" name="voltar" value="{{ voltar }}">
+                    <button type="submit" class="btn-link-perigo">excluir</button>
+                </form>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}
+    <p style="color:#888;">Nenhuma pesagem registrada para este lote.</p>
+{% endif %}
+
+<style>
+    .resumo-pesagem { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+    .resumo-item { background: #f4f6f8; border-radius: 6px; padding: 0.75rem 1rem; }
+    .resumo-destaque { background: #eaf0fb; }
+    .resumo-rotulo { display: block; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; color: #666; }
+    .resumo-valor { font-size: 1.4rem; font-weight: bold; color: #1a5276; font-variant-numeric: tabular-nums; }
+    .tabela-rolavel { overflow-x: auto; }
+    .tabela { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    .tabela th { background: #eaf0fb; padding: 0.5rem; text-align: left; white-space: nowrap; }
+    .tabela td { padding: 0.5rem; border-bottom: 1px solid #eee; vertical-align: top; }
+    .tabela .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .tabela .acoes { white-space: nowrap; text-align: right; }
+    .tag { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 10px; font-size: 0.75rem; font-weight: bold; }
+    .tag-ent { background: #fdebd0; color: #935116; }
+    .tag-pos { background: #d5f5e3; color: #1e8449; }
+    .form-excluir { display: inline; }
+    .btn-link-perigo { background: none; border: none; color: #c0392b; cursor: pointer; font-size: 0.85rem; text-decoration: underline; padding: 0 0 0 0.5rem; }
+</style>
+<script>
+    // Pede confirmação antes de excluir (o operador pode tocar sem querer no tablet)
+    document.querySelectorAll('.form-excluir').forEach(function (form) {
+        form.addEventListener('submit', function (e) {
+            if (!window.confirm(form.dataset.confirmar)) { e.preventDefault(); }
+        });
+    });
+</script>
