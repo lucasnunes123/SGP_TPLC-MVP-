@@ -24,6 +24,7 @@ from .models import (
     LoteProduto,
     Pedido,
     Pesagem,
+    Remessa,
     Sequencia,
 )
 
@@ -287,9 +288,79 @@ def estornar_leitura_expedicao(leitura):
     caixa = leitura.caixa
     if leitura.item.pedido.status not in (Pedido.STATUS_ABERTO, Pedido.STATUS_SEPARACAO):
         raise OperacaoBloqueada('Pedido já concluído; não é possível estornar leituras.')
+    pedido = leitura.item.pedido
     leitura.delete()
     caixa.status = Caixa.STATUS_ESTOQUE
     caixa.save(update_fields=['status', 'updated_at'])
+    # Sem nenhuma leitura, o pedido volta a "Aberto" (e pode ser editado de novo)
+    if not LeituraExpedicao.objects.filter(item__pedido=pedido).exists():
+        pedido.status = Pedido.STATUS_ABERTO
+        pedido.save(update_fields=['status', 'updated_at'])
+
+
+@transaction.atomic
+def concluir_expedicao(pedido, usuario, nota_fiscal_saida, dados_transporte, data_hora_saida=None,
+                       tipo_veiculo='', placa_veiculo='', numero_lacre=''):
+    """
+    Fecha a carga: cria a Remessa (NF, transporte, lacre) com os lotes das
+    caixas embarcadas e marca o pedido como expedido. Lotes que não têm mais
+    caixas em estoque/embaladas passam a 'Expedido'.
+    """
+    pedido = Pedido.objects.select_for_update().select_related('cliente').get(pk=pedido.pk)
+    if pedido.status != Pedido.STATUS_SEPARACAO:
+        raise OperacaoBloqueada(
+            f'Pedido {pedido.numero} está "{pedido.get_status_display()}"; só pedidos em separação podem ser concluídos.'
+        )
+    leituras = LeituraExpedicao.objects.filter(item__pedido=pedido)
+    if not leituras.exists():
+        raise OperacaoBloqueada('Nenhuma caixa foi lida neste pedido.')
+
+    remessa = Remessa.objects.create(
+        data_hora_saida=data_hora_saida or timezone.now(),
+        destinatario_sif=pedido.cliente.estabelecimento_sif,
+        nome_comprador=pedido.cliente.nome,
+        nota_fiscal_saida=nota_fiscal_saida,
+        dados_transporte=dados_transporte,
+        tipo_veiculo=tipo_veiculo,
+        placa_veiculo=placa_veiculo,
+        numero_lacre=numero_lacre,
+        created_by=usuario,
+    )
+    lote_ids = set(leituras.values_list('caixa__lote_id', flat=True))
+    remessa.lotes.set(lote_ids)
+
+    esgotados = (
+        LoteProduto.objects.filter(pk__in=lote_ids)
+        .exclude(caixas__status__in=[Caixa.STATUS_EMBALADA, Caixa.STATUS_ESTOQUE])
+    )
+    esgotados.update(status_estoque='E')
+
+    pedido.status = Pedido.STATUS_EXPEDIDO
+    pedido.remessa = remessa
+    pedido.save(update_fields=['status', 'remessa', 'updated_at'])
+    return remessa
+
+
+@transaction.atomic
+def cancelar_pedido(pedido):
+    pedido = Pedido.objects.select_for_update().get(pk=pedido.pk)
+    if pedido.status not in (Pedido.STATUS_ABERTO, Pedido.STATUS_SEPARACAO):
+        raise OperacaoBloqueada(f'Pedido {pedido.numero} está "{pedido.get_status_display()}" e não pode ser cancelado.')
+    if LeituraExpedicao.objects.filter(item__pedido=pedido).exists():
+        raise OperacaoBloqueada('Há caixas lidas neste pedido. Estorne as leituras antes de cancelar.')
+    pedido.status = Pedido.STATUS_CANCELADO
+    pedido.save(update_fields=['status', 'updated_at'])
+    return pedido
+
+
+def estoque_disponivel_por_produto(produto_ids, hoje=None):
+    """Caixas em estoque e dentro da validade, por produto: {produto_id: (volumes, kg)}."""
+    hoje = hoje or date.today()
+    linhas = (
+        Caixa.objects.filter(status=Caixa.STATUS_ESTOQUE, produto_id__in=produto_ids, data_validade__gte=hoje)
+        .values('produto_id').annotate(volumes=Count('id'), kg=Sum('peso_liquido'))
+    )
+    return {l['produto_id']: (l['volumes'], l['kg']) for l in linhas}
 
 
 # ── VALIDADE / DASHBOARD ────────────────────────────────────────────────────

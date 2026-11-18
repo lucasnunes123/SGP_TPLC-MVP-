@@ -54,6 +54,38 @@
         }
         nav.main-nav a.btn-new:hover { background: #6ed94f; }
 
+        /* Grupos do menu (submenu com <details>, funciona sem JavaScript) */
+        .nav-grupo { position: relative; }
+        .nav-grupo summary {
+            list-style: none; cursor: pointer; color: #fff; font-size: 0.85rem;
+            padding: 0.45rem 0.8rem; border-radius: 20px; white-space: nowrap;
+        }
+        .nav-grupo summary::-webkit-details-marker { display: none; }
+        .nav-grupo summary::after { content: ' ▾'; font-size: 0.7rem; opacity: 0.8; }
+        .nav-grupo summary:hover { background: rgba(255,255,255,0.15); }
+        .nav-grupo summary.active { background: white; color: var(--brand); font-weight: bold; }
+        .nav-submenu {
+            position: absolute; top: calc(100% + 6px); left: 0; min-width: 210px; z-index: 200;
+            background: white; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,0.18);
+            padding: 0.4rem; display: flex; flex-direction: column;
+        }
+        nav.main-nav .nav-submenu a { color: #23592a; border-radius: 6px; padding: 0.55rem 0.8rem; }
+        nav.main-nav .nav-submenu a:hover { background: #eef6ec; }
+
+        /* Faixa de resultado das estações de leitura (câmara/expedição) */
+        .leitor-resultado { border-radius: 8px; padding: 1rem 1.2rem; font-size: 1.15rem; font-weight: bold; margin: 1rem 0; }
+        .leitor-ok { background: #d5f5e3; color: #1e8449; border: 2px solid #27ae60; }
+        .leitor-erro { background: #fdedec; color: #922b21; border: 2px solid #c0392b; }
+        .progresso { height: 12px; background: #e5e8eb; border-radius: 6px; overflow: hidden; }
+        .progresso span { display: block; height: 100%; background: #27ae60; transition: width 0.3s ease; }
+
+        @media print {
+            header, .nao-imprimir, .alert-success, .alert-error { display: none !important; }
+            body { background: white; }
+            main { margin: 0; max-width: none; }
+            .card { box-shadow: none; padding: 0; }
+        }
+
         .nav-divider { width: 1px; height: 1.4rem; background: rgba(255,255,255,0.25); margin: 0 0.3rem; }
         .nav-user { display: flex; align-items: center; gap: 0.5rem; }
         .nav-user .username { color: var(--accent); font-size: 0.85rem; font-weight: bold; }
@@ -86,6 +118,10 @@
             nav.main-nav button.btn-logout { padding: 0.7rem 0.5rem; border-radius: 6px; width: 100%; text-align: left; }
             .nav-divider { display: none; }
             .nav-user { padding: 0.7rem 0.5rem 0.2rem; }
+            .nav-grupo summary { padding: 0.7rem 0.5rem; border-radius: 6px; }
+            .nav-submenu { position: static; box-shadow: none; background: transparent; padding: 0 0 0 1rem; }
+            nav.main-nav .nav-submenu a { color: #fff; }
+            nav.main-nav .nav-submenu a:hover { background: rgba(255,255,255,0.15); }
             .nav-toggle:checked ~ nav.main-nav { display: flex; }
         }
 
@@ -143,7 +179,8 @@
         .tag-neutra { background: #eaecee; color: #424949; }
         .tag-alerta { background: #fdedec; color: #922b21; }
         .leitura-linha { display: flex; gap: 0.5rem; }
-        .leitura-linha input { font-size: 1.3rem; padding: 0.8rem; }
+        /* min-width:0 deixa o campo encolher dentro do flex (sem isso a página vaza no celular) */
+        .leitura-linha input { font-size: 1.3rem; padding: 0.8rem; flex: 1; min-width: 0; }
         .filtro { display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-end; margin-bottom: 1.5rem; }
         .filtro .form-group { margin-bottom: 0; min-width: 150px; flex: 1; }
         .filtro-botoes { display: flex; gap: 0.5rem; flex-wrap: wrap; }
@@ -167,16 +204,45 @@
             <label for="nav-toggle" class="nav-toggle-label">&#9776;</label>
             <nav class="main-nav">
                 <a href="{% url 'core:dashboard' %}" class="{% if url_name == 'dashboard' %}active{% endif %}">Início</a>
-                <a href="{% url 'core:listar_atracacoes' %}" class="{% if url_name in 'listar_atracacoes,detalhe_atracacao,registrar_atracacao,desatracar' %}active{% endif %}">Atracações</a>
-                <a href="{% url 'core:listar_desembarques' %}" class="{% if url_name == 'listar_desembarques' %}active{% endif %}">Desembarques</a>
-                <a href="{% url 'core:listar_lotes' %}" class="{% if url_name in 'listar_lotes,detalhe_lote,registrar_movimentacao,registrar_processamento' %}active{% endif %}">Lotes</a>
-                <a href="{% url 'core:pesagem_inicio' %}" class="{% if url_name in 'pesagem_inicio,registrar_pesagem' %}active{% endif %}">Pesagem</a>
-                <a href="{% url 'core:painel_tunel' %}" class="{% if url_name == 'painel_tunel' %}active{% endif %}">Túnel</a>
-                <a href="{% url 'core:embalagem_inicio' %}" class="{% if url_name in 'embalagem_inicio,embalar_lote' %}active{% endif %}">Embalagem</a>
-                <a href="{% url 'core:listar_remessas' %}" class="{% if url_name in 'listar_remessas,detalhe_remessa,registrar_remessa' %}active{% endif %}">Remessas</a>
-                <a href="{% url 'core:relatorio_volumes' %}" class="{% if url_name == 'relatorio_volumes' %}active{% endif %}">Rel. Volumes</a>
-                <a href="{% url 'core:relatorio_estoque' %}" class="{% if url_name == 'relatorio_estoque' %}active{% endif %}">Rel. Estoque</a>
-                <a href="{% url 'core:relatorio_rendimento' %}" class="{% if url_name == 'relatorio_rendimento' %}active{% endif %}">Rel. Rendimento</a>
+
+                <details class="nav-grupo">
+                    <summary class="{% if url_name in 'listar_atracacoes,detalhe_atracacao,registrar_atracacao,desatracar,listar_desembarques,registrar_desembarque' %}active{% endif %}">Porto</summary>
+                    <div class="nav-submenu">
+                        <a href="{% url 'core:listar_atracacoes' %}">Atracações</a>
+                        <a href="{% url 'core:listar_desembarques' %}">Desembarques</a>
+                    </div>
+                </details>
+                <details class="nav-grupo">
+                    <summary class="{% if url_name in 'listar_lotes,detalhe_lote,registrar_movimentacao,registrar_processamento,pesagem_inicio,registrar_pesagem,painel_tunel,embalagem_inicio,embalar_lote' %}active{% endif %}">Produção</summary>
+                    <div class="nav-submenu">
+                        <a href="{% url 'core:listar_lotes' %}">Lotes</a>
+                        <a href="{% url 'core:pesagem_inicio' %}">Pesagem</a>
+                        <a href="{% url 'core:painel_tunel' %}">Túnel de congelamento</a>
+                        <a href="{% url 'core:embalagem_inicio' %}">Embalagem e etiquetas</a>
+                    </div>
+                </details>
+                <details class="nav-grupo">
+                    <summary class="{% if url_name in 'leitura_camara,estoque_caixas' %}active{% endif %}">Estoque</summary>
+                    <div class="nav-submenu">
+                        <a href="{% url 'core:leitura_camara' %}">Entrada na câmara</a>
+                        <a href="{% url 'core:estoque_caixas' %}">Estoque de caixas</a>
+                    </div>
+                </details>
+                <details class="nav-grupo">
+                    <summary class="{% if url_name in 'listar_pedidos,novo_pedido,detalhe_pedido,editar_pedido,expedicao_pedido,concluir_expedicao,listar_remessas,detalhe_remessa,registrar_remessa' %}active{% endif %}">Vendas</summary>
+                    <div class="nav-submenu">
+                        <a href="{% url 'core:listar_pedidos' %}">Pedidos e expedição</a>
+                        <a href="{% url 'core:listar_remessas' %}">Remessas</a>
+                    </div>
+                </details>
+                <details class="nav-grupo">
+                    <summary class="{% if url_name in 'relatorio_volumes,relatorio_estoque,relatorio_rendimento' %}active{% endif %}">Relatórios</summary>
+                    <div class="nav-submenu">
+                        <a href="{% url 'core:relatorio_volumes' %}">Volumes desembarcados</a>
+                        <a href="{% url 'core:relatorio_estoque' %}">Estoque por lote</a>
+                        <a href="{% url 'core:relatorio_rendimento' %}">Rendimento</a>
+                    </div>
+                </details>
                 <a href="{% url 'core:registrar_desembarque' %}" class="btn-new">+ Novo</a>
                 <span class="nav-divider"></span>
                 <div class="nav-user">
@@ -196,6 +262,20 @@
         {% endfor %}
         {% block content %}{% endblock %}
     </main>
+<script>
+    // Menu: abrir um grupo fecha os outros; clicar fora fecha todos
+    (function () {
+        var grupos = document.querySelectorAll('.nav-grupo');
+        grupos.forEach(function (g) {
+            g.addEventListener('toggle', function () {
+                if (g.open) { grupos.forEach(function (o) { if (o !== g) { o.open = false; } }); }
+            });
+        });
+        document.addEventListener('click', function (e) {
+            if (!e.target.closest('.nav-grupo')) { grupos.forEach(function (g) { g.open = false; }); }
+        });
+    })();
+</script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

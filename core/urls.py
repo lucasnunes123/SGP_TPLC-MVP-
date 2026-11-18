@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, views_industria
+from . import views, views_expedicao, views_industria
 
 # app_name cria um "namespace" — permite chamar URLs como 'core:registrar_desembarque'
 # em vez de só 'registrar_desembarque', evitando conflitos entre apps
@@ -38,4 +38,15 @@ urlpatterns = [
     path('embalagem/',                 views_industria.embalagem_inicio,   name='embalagem_inicio'),
     path('lotes/<int:pk>/embalagem/',  views_industria.embalar_lote,       name='embalar_lote'),
     path('caixas/etiquetas/',          views_industria.imprimir_etiquetas, name='imprimir_etiquetas'),
+
+    path('camara/',                            views_expedicao.leitura_camara,          name='leitura_camara'),
+    path('estoque/caixas/',                    views_expedicao.estoque_caixas,          name='estoque_caixas'),
+    path('pedidos/',                           views_expedicao.listar_pedidos,          name='listar_pedidos'),
+    path('pedidos/novo/',                      views_expedicao.novo_pedido,             name='novo_pedido'),
+    path('pedidos/<int:pk>/',                  views_expedicao.detalhe_pedido,          name='detalhe_pedido'),
+    path('pedidos/<int:pk>/editar/',           views_expedicao.editar_pedido,           name='editar_pedido'),
+    path('pedidos/<int:pk>/cancelar/',         views_expedicao.cancelar_pedido_view,    name='cancelar_pedido'),
+    path('pedidos/<int:pk>/expedicao/',        views_expedicao.expedicao_pedido,        name='expedicao_pedido'),
+    path('pedidos/<int:pk>/expedicao/concluir/', views_expedicao.concluir_expedicao_view, name='concluir_expedicao'),
+    path('expedicao/leituras/<int:pk>/estornar/', views_expedicao.estornar_leitura_view, name='estornar_leitura'),
 ]

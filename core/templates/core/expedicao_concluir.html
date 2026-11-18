@@ -1,0 +1,39 @@
+{% extends "core/base.html" %}
+
+{% block title %}Concluir expedição — Pedido {{ pedido.numero }} — SGEP{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>Concluir expedição — Pedido {{ pedido.numero }}</h2>
+    <p style="color:#666; margin-bottom:1rem;">{{ pedido.cliente }}</p>
+
+    <div class="resumo-pesagem">
+        <div class="resumo-item"><span class="resumo-rotulo">Caixas pedidas</span><span class="resumo-valor">{{ progresso.pedida }}</span></div>
+        <div class="resumo-item {% if parcial %}resumo-alerta{% else %}resumo-destaque{% endif %}"><span class="resumo-rotulo">Caixas embarcadas</span><span class="resumo-valor">{{ progresso.atendida }} ({{ progresso.percentual }}%)</span></div>
+    </div>
+
+    {% if parcial %}
+        <div class="alert-error">
+            Expedição <strong>parcial</strong>: faltam {{ faltam }} caixa(s) para completar o pedido.
+            Se concluir agora, o pedido fecha com o que foi embarcado.
+        </div>
+    {% endif %}
+
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert-error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+        <div class="grade">
+            {% for field in form %}
+            <div class="form-group">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
+            {% endfor %}
+        </div>
+        <p class="helptext">Será criada uma Remessa com estes dados e com os lotes das caixas embarcadas. Depois disso o pedido não aceita mais leituras.</p>
+        <button type="submit" class="btn">Concluir e gerar remessa</button>
+        <a href="{% url 'core:expedicao_pedido' pedido.pk %}" style="color:#888; margin-left:1rem;">Voltar para a leitura</a>
+    </form>
+</div>
+
+<style>
+    .grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 1rem; }
+</style>
+{% endblock %}

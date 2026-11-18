@@ -1,0 +1,149 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}Expedição — Pedido {{ pedido.numero }} — SGEP{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="cabecalho">
+        <div>
+            <h2 style="margin-bottom:0.3rem;">Expedição — Pedido {{ pedido.numero }}</h2>
+            <p style="color:#666;">{{ pedido.cliente }}</p>
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <a href="{% url 'core:detalhe_pedido' pedido.pk %}" class="btn btn-secundario" style="margin-top:0;">Ver pedido</a>
+            {% if perms.core.add_remessa %}
+            <a href="{% url 'core:concluir_expedicao' pedido.pk %}" id="btn-concluir" class="btn" style="margin-top:0; text-decoration:none;"
+               {% if not progresso.atendida %}hidden{% endif %}>Concluir expedição</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="progresso-geral">
+        <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:0.5rem;">
+            <span class="resumo-rotulo">Carregamento</span>
+            <span class="resumo-valor"><span id="geral-atendida">{{ progresso.atendida }}</span>/{{ progresso.pedida }} caixas · <span id="geral-pct">{{ progresso.percentual }}</span>%</span>
+        </div>
+        <div class="progresso progresso-grande"><span id="geral-barra" style="width:{{ progresso.percentual }}%;"></span></div>
+    </div>
+
+    <form method="post" action="{% url 'core:expedicao_pedido' pedido.pk %}" class="leitor" data-resultado="#resultado">
+        {% csrf_token %}
+        <label for="{{ form.codigo.id_for_label }}">Leia o código de barras ou o QR da caixa</label>
+        <div class="leitura-linha">
+            {{ form.codigo }}
+            <button type="submit" class="btn" style="margin-top:0;">OK</button>
+        </div>
+    </form>
+    <div id="resultado" class="leitor-resultado" role="status" aria-live="assertive" hidden></div>
+
+    <p class="section-title">Itens</p>
+    <div class="tabela-rolavel">
+    <table class="tabela">
+        <thead><tr><th>Produto</th><th class="num">Pedido</th><th class="num">Embarcado</th><th style="width:30%;">Progresso</th></tr></thead>
+        <tbody>
+        {% for item in itens %}
+            <tr data-item="{{ item.pk }}">
+                <td>{{ item.produto.descricao }}</td>
+                <td class="num">{{ item.quantidade_caixas }}</td>
+                <td class="num"><strong class="item-atendida">{{ item.atendida }}</strong></td>
+                <td><div class="progresso"><span class="item-barra" style="width:{{ item.progresso }}%;"></span></div></td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+
+    <p class="section-title">Caixas lidas</p>
+    <div class="tabela-rolavel">
+    <table class="tabela">
+        <thead><tr><th>Caixa</th><th>Produto</th><th>Lote</th><th class="num">Peso (kg)</th><th>Validade</th><th></th></tr></thead>
+        <tbody id="historico">
+        {% for l in leituras %}
+            <tr>
+                <td><strong>{{ l.caixa.numero }}</strong></td><td>{{ l.caixa.produto.descricao }}</td><td>{{ l.caixa.lote.codigo_lote }}</td>
+                <td class="num">{{ l.caixa.peso_liquido|floatformat:"3g" }}</td><td>{{ l.caixa.data_validade|date:"d/m/Y" }}</td>
+                <td class="acoes">{% if pode_estornar %}
+                    <form method="post" action="{% url 'core:estornar_leitura' l.pk %}" class="form-estorno">{% csrf_token %}<button type="submit" class="link-estorno">estornar</button></form>
+                {% endif %}</td>
+            </tr>
+        {% empty %}
+            <tr class="vazio"><td colspan="6" style="color:#888;">Nenhuma caixa lida ainda.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+
+{% if pode_estornar %}
+<template id="modelo-estorno">
+    <form method="post" class="form-estorno">{% csrf_token %}<button type="submit" class="link-estorno">estornar</button></form>
+</template>
+{% endif %}
+
+<style>
+    .progresso-geral { background: #f8fafc; border: 1px solid #dbe4ee; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
+    .progresso-grande { height: 20px; border-radius: 10px; margin-top: 0.5rem; }
+    .link-estorno { background: none; border: none; color: #c0392b; cursor: pointer; text-decoration: underline; font-size: 0.85rem; }
+    .form-estorno { display: inline; }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'core/js/leitor.js' %}"></script>
+<script>
+    (function () {
+        var form = document.querySelector('form.leitor');
+        var historico = document.getElementById('historico');
+        var modeloEstorno = document.getElementById('modelo-estorno');
+
+        function confirmarEstorno(f) {
+            f.addEventListener('submit', function (e) {
+                if (!window.confirm('Estornar esta leitura? A caixa volta para o estoque.')) { e.preventDefault(); }
+            });
+        }
+        document.querySelectorAll('.form-estorno').forEach(confirmarEstorno);
+
+        function atualizarProgresso(p) {
+            if (!p) { return; }
+            document.getElementById('geral-atendida').textContent = p.atendida;
+            document.getElementById('geral-pct').textContent = p.percentual;
+            document.getElementById('geral-barra').style.width = Math.min(p.percentual, 100) + '%';
+            p.itens.forEach(function (i) {
+                var linha = document.querySelector('[data-item="' + i.id + '"]');
+                if (!linha) { return; }
+                linha.querySelector('.item-atendida').textContent = i.atendida;
+                linha.querySelector('.item-barra').style.width = Math.min(i.progresso, 100) + '%';
+            });
+            var concluir = document.getElementById('btn-concluir');
+            if (concluir) { concluir.hidden = !p.atendida; }
+        }
+
+        form.addEventListener('leitura', function (e) {
+            atualizarProgresso(e.detail.progresso);
+            if (!e.detail.ok) { return; }
+            var c = e.detail.caixa;
+            var vazio = historico.querySelector('.vazio');
+            if (vazio) { vazio.remove(); }
+            var tr = document.createElement('tr');
+            [c.numero, c.produto, c.lote, c.peso, c.validade].forEach(function (valor, i) {
+                var td = document.createElement('td');
+                if (i === 0) { var b = document.createElement('strong'); b.textContent = valor; td.appendChild(b); }
+                else { td.textContent = valor; }
+                if (i === 3) { td.className = 'num'; }
+                tr.appendChild(td);
+            });
+            var acoes = document.createElement('td');
+            acoes.className = 'acoes';
+            if (modeloEstorno && e.detail.estornar_url) {
+                var f = modeloEstorno.content.firstElementChild.cloneNode(true);
+                f.action = e.detail.estornar_url;
+                confirmarEstorno(f);
+                acoes.appendChild(f);
+            }
+            tr.appendChild(acoes);
+            historico.insertBefore(tr, historico.firstChild);
+        });
+    })();
+</script>
+{% endblock %}

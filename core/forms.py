@@ -7,11 +7,14 @@ from .models import (
     Armazenamento,
     Atracacao,
     Classificacao,
+    Cliente,
     Desembarque,
     Documento,
     Fornecedor,
+    ItemPedido,
     LoteProduto,
     MovimentacaoEstoque,
+    Pedido,
     Pesagem,
     Processamento,
     Produto,
@@ -308,3 +311,98 @@ class EmbalagemForm(forms.Form):
         super().__init__(*args, **kwargs)
         # Só produtos da mesma espécie do lote
         self.fields['produto'].queryset = Produto.objects.filter(ativo=True, especie=lote.especie_id)
+
+
+# ── CÂMARA, PEDIDO E EXPEDIÇÃO ──────────────────────────────────────────────
+
+class LeituraCamaraForm(forms.Form):
+    local = forms.ModelChoiceField(
+        label='Câmara', queryset=Armazenamento.objects.exclude(tipo='TU').order_by('nome_local'),
+    )
+    posicao = forms.CharField(label='Posição (opcional)', max_length=20, required=False,
+                              widget=forms.TextInput(attrs={'placeholder': 'Rua/palete'}))
+    codigo = forms.CharField(label='Leitura', max_length=200,
+                             widget=forms.TextInput(attrs={'autocomplete': 'off', 'autofocus': True}))
+
+
+class LeituraExpedicaoForm(forms.Form):
+    codigo = forms.CharField(label='Leitura', max_length=200,
+                             widget=forms.TextInput(attrs={'autocomplete': 'off', 'autofocus': True}))
+
+
+DATA_WIDGET = forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d')
+
+
+class PedidoForm(forms.ModelForm):
+    class Meta:
+        model = Pedido
+        fields = ['cliente', 'data_pedido', 'condicao_pagamento', 'data_entrega', 'endereco_entrega', 'observacoes']
+        widgets = {
+            'data_pedido': DATA_WIDGET,
+            'data_entrega': DATA_WIDGET,
+            'observacoes': forms.Textarea(attrs={'rows': 3}),
+        }
+        help_texts = {'endereco_entrega': 'Em branco = endereço do cadastro do cliente.'}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['cliente'].queryset = Cliente.objects.filter(ativo=True)
+
+    def clean(self):
+        cleaned = super().clean()
+        cliente = cleaned.get('cliente')
+        if cliente and not cleaned.get('endereco_entrega'):
+            partes = [cliente.endereco, cliente.cidade, cliente.uf]
+            cleaned['endereco_entrega'] = ' - '.join(p for p in partes if p)
+        pedido, entrega = cleaned.get('data_pedido'), cleaned.get('data_entrega')
+        if pedido and entrega and entrega < pedido:
+            self.add_error('data_entrega', 'A entrega não pode ser antes da data do pedido.')
+        return cleaned
+
+
+class ItemPedidoForm(forms.ModelForm):
+    class Meta:
+        model = ItemPedido
+        fields = ['produto', 'quantidade_caixas', 'preco_kg']
+        widgets = {
+            'quantidade_caixas': forms.NumberInput(attrs={'min': '1', 'inputmode': 'numeric'}),
+            'preco_kg': forms.NumberInput(attrs={'step': '0.01', 'inputmode': 'decimal'}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['produto'].queryset = Produto.objects.filter(ativo=True)
+        self.fields['quantidade_caixas'].min_value = 1
+
+
+class BaseItemPedidoFormSet(forms.BaseInlineFormSet):
+    def clean(self):
+        # Checa antes do super(): a validação de unicidade do Django também
+        # pegaria, mas com uma mensagem genérica ("corrija o valor duplicado").
+        vistos = set()
+        for form in self.forms:
+            dados = getattr(form, 'cleaned_data', None)
+            if not dados or dados.get('DELETE'):
+                continue
+            produto = dados.get('produto')
+            if produto in vistos:
+                raise forms.ValidationError(
+                    f'Produto repetido no pedido ({produto.descricao}); some as quantidades numa linha só.'
+                )
+            vistos.add(produto)
+        super().clean()
+
+
+ItemPedidoFormSet = forms.inlineformset_factory(
+    Pedido, ItemPedido, form=ItemPedidoForm, formset=BaseItemPedidoFormSet,
+    extra=3, min_num=1, validate_min=True, can_delete=True,
+)
+
+
+class ConcluirExpedicaoForm(forms.Form):
+    nota_fiscal_saida = forms.CharField(label='NF-e de saída', max_length=20)
+    dados_transporte = forms.CharField(label='Transportadora / motorista', max_length=100)
+    tipo_veiculo = forms.ChoiceField(label='Tipo de veículo', required=False,
+                                     choices=[('', '---------')] + Remessa._meta.get_field('tipo_veiculo').choices)
+    placa_veiculo = forms.CharField(label='Placa', max_length=10, required=False)
+    numero_lacre = forms.CharField(label='Nº do lacre', max_length=30, required=False)

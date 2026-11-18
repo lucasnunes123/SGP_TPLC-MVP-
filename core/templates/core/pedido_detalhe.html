@@ -1,0 +1,125 @@
+{% extends "core/base.html" %}
+
+{% block title %}Pedido {{ pedido.numero }} — SGEP{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="cabecalho">
+        <div>
+            <h2 style="margin-bottom:0.3rem;">Pedido {{ pedido.numero }}</h2>
+            <span class="tag {% if pedido.status == 'EXP' or pedido.status == 'FAT' %}tag-pos{% elif pedido.status == 'SEP' %}tag-ent{% elif pedido.status == 'CAN' %}tag-alerta{% else %}tag-neutra{% endif %}">{{ pedido.get_status_display }}</span>
+        </div>
+        <div class="acoes-pedido nao-imprimir">
+            {% if pode_expedir and perms.core.add_leituraexpedicao %}
+                <a href="{% url 'core:expedicao_pedido' pedido.pk %}" class="btn" style="margin-top:0; text-decoration:none;">Expedir (leitura)</a>
+            {% endif %}
+            {% if pedido.status == 'SEP' and perms.core.add_remessa %}
+                <a href="{% url 'core:concluir_expedicao' pedido.pk %}" class="btn" style="margin-top:0; text-decoration:none;">Concluir expedição</a>
+            {% endif %}
+            {% if pedido.status == 'ABE' and perms.core.change_pedido %}
+                <a href="{% url 'core:editar_pedido' pedido.pk %}" class="btn btn-secundario" style="margin-top:0;">Editar</a>
+            {% endif %}
+            <button type="button" class="btn btn-secundario" style="margin-top:0;" id="imprimir">Imprimir espelho</button>
+        </div>
+    </div>
+
+    <div class="grade-dados">
+        <div>
+            <p class="section-title">Cliente</p>
+            <p><strong>{{ pedido.cliente.nome }}</strong><br>
+            CPF/CNPJ {{ pedido.cliente.cpf_cnpj }}{% if pedido.cliente.inscricao_estadual %} · IE {{ pedido.cliente.inscricao_estadual }}{% endif %}<br>
+            {% if pedido.cliente.telefone %}{{ pedido.cliente.telefone }}{% endif %}
+            {% if pedido.cliente.estabelecimento_sif %}<br>{{ pedido.cliente.estabelecimento_sif }}{% endif %}</p>
+        </div>
+        <div>
+            <p class="section-title">Pedido e entrega</p>
+            <p>Data: {{ pedido.data_pedido|date:"d/m/Y" }}<br>
+            Pagamento: {{ pedido.condicao_pagamento|default:"—" }}<br>
+            Entrega: {{ pedido.data_entrega|date:"d/m/Y"|default:"a combinar" }}<br>
+            {{ pedido.endereco_entrega|default:"" }}</p>
+        </div>
+    </div>
+
+    <p class="section-title">Itens</p>
+    <div class="tabela-rolavel">
+    <table class="tabela">
+        <thead>
+            <tr>
+                <th>Produto</th><th>Embalagem</th><th class="num">Caixas</th><th class="num">Embarcadas</th>
+                <th class="num nao-imprimir">Em estoque</th><th class="num">Preço/kg</th><th class="num">Valor estimado</th><th class="num">Valor embarcado</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for item in itens %}
+            <tr>
+                <td>{{ item.produto.descricao }}<br><small style="color:#888;">{{ item.produto.codigo }}</small></td>
+                <td>{{ item.produto.embalagem }}</td>
+                <td class="num">{{ item.quantidade_caixas }}</td>
+                <td class="num">{{ item.atendida }}
+                    <div class="progresso nao-imprimir" style="margin-top:0.3rem;"><span style="width:{{ item.progresso }}%;"></span></div></td>
+                <td class="num nao-imprimir">
+                    {% if item.estoque_volumes < item.quantidade_caixas and pedido.status == 'ABE' %}
+                        <span class="tag tag-alerta" title="Estoque insuficiente para este item">{{ item.estoque_volumes }}</span>
+                    {% else %}{{ item.estoque_volumes }}{% endif %}
+                </td>
+                <td class="num">R$ {{ item.preco_kg|floatformat:"2g" }}</td>
+                <td class="num">R$ {{ item.valor_estimado|floatformat:"2g" }}</td>
+                <td class="num">R$ {{ item.valor_real|floatformat:"2g" }}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+        <tfoot>
+            <tr>
+                <td colspan="2">Total</td>
+                <td class="num">{{ total_pedida }}</td>
+                <td class="num">{{ total_atendida }}</td>
+                <td class="nao-imprimir"></td>
+                <td></td>
+                <td class="num">R$ {{ valor_estimado|floatformat:"2g" }}</td>
+                <td class="num">R$ {{ valor_real|floatformat:"2g" }}</td>
+            </tr>
+        </tfoot>
+    </table>
+    </div>
+    <p class="helptext">Valor estimado = caixas × peso nominal × preço/kg. Valor embarcado = peso real das caixas lidas × preço/kg.</p>
+
+    {% if pedido.observacoes %}
+    <p class="section-title">Observações</p>
+    <p>{{ pedido.observacoes|linebreaksbr }}</p>
+    {% endif %}
+
+    {% if pedido.remessa %}
+    <p class="section-title">Remessa</p>
+    <p><a href="{% url 'core:detalhe_remessa' pedido.remessa.pk %}">Remessa {{ pedido.remessa.pk }}</a> —
+       NF {{ pedido.remessa.nota_fiscal_saida }} · saída {{ pedido.remessa.data_hora_saida|date:"d/m/Y H:i" }}</p>
+    {% endif %}
+
+    <div class="nao-imprimir" style="margin-top:1.5rem; display:flex; justify-content:space-between; flex-wrap:wrap; gap:1rem;">
+        <a href="{% url 'core:listar_pedidos' %}" style="color:#888;">← Voltar para pedidos</a>
+        {% if pode_expedir and perms.core.change_pedido %}
+        <form method="post" action="{% url 'core:cancelar_pedido' pedido.pk %}" id="form-cancelar">
+            {% csrf_token %}
+            <button type="submit" class="btn-link-perigo" style="background:none; border:none; color:#c0392b; cursor:pointer; text-decoration:underline;">Cancelar pedido</button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+    .acoes-pedido { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .grade-dados { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 2rem; }
+    .grade-dados p { line-height: 1.6; }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.getElementById('imprimir').addEventListener('click', function () { window.print(); });
+    var cancelar = document.getElementById('form-cancelar');
+    if (cancelar) {
+        cancelar.addEventListener('submit', function (e) {
+            if (!window.confirm('Cancelar o pedido {{ pedido.numero }}?')) { e.preventDefault(); }
+        });
+    }
+</script>
+{% endblock %}

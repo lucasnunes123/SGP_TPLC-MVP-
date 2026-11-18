@@ -1,0 +1,60 @@
+{% extends "core/base.html" %}
+
+{% block title %}{% if pedido %}Editar pedido {{ pedido.numero }}{% else %}Novo pedido{% endif %} — SGEP{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>{% if pedido %}Editar pedido {{ pedido.numero }}{% else %}Novo pedido{% endif %}</h2>
+
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert-error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+
+        <p class="section-title">Cliente e entrega</p>
+        <div class="grade">
+            {% for field in form %}
+            <div class="form-group {% if field.name == 'observacoes' or field.name == 'endereco_entrega' %}largo{% endif %}">
+                {{ field.label_tag }}
+                {{ field }}
+                {% if field.help_text %}<span class="helptext">{{ field.help_text }}</span>{% endif %}
+                {{ field.errors }}
+            </div>
+            {% endfor %}
+        </div>
+        {% if not form.fields.cliente.queryset.exists %}
+            <div class="alert-error">Nenhum cliente cadastrado. Cadastre em <a href="{% url 'admin:core_cliente_add' %}">Admin → Clientes</a>.</div>
+        {% endif %}
+
+        <p class="section-title">Itens</p>
+        {{ formset.management_form }}
+        {% if formset.non_form_errors %}<div class="alert-error">{{ formset.non_form_errors|join:" " }}</div>{% endif %}
+        <div class="tabela-rolavel">
+        <table class="tabela tabela-itens">
+            <thead><tr><th>Produto</th><th>Qtd. caixas</th><th>Preço/kg (R$)</th><th>Remover</th></tr></thead>
+            <tbody>
+            {% for item in formset %}
+                <tr>
+                    <td>{{ item.id }}{{ item.produto }}{{ item.produto.errors }}</td>
+                    <td>{{ item.quantidade_caixas }}{{ item.quantidade_caixas.errors }}</td>
+                    <td>{{ item.preco_kg }}{{ item.preco_kg.errors }}</td>
+                    <td style="text-align:center;">{% if item.instance.pk %}{{ item.DELETE }}{% endif %}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        <p class="helptext">Linhas em branco são ignoradas. Salve e edite de novo para acrescentar mais itens.</p>
+
+        <button type="submit" class="btn">Salvar pedido</button>
+        <a href="{% if pedido %}{% url 'core:detalhe_pedido' pedido.pk %}{% else %}{% url 'core:listar_pedidos' %}{% endif %}" style="color:#888; margin-left:1rem;">Cancelar</a>
+    </form>
+</div>
+
+<style>
+    .grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 1rem; }
+    .grade .largo { grid-column: 1 / -1; }
+    textarea { width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px; font: inherit; }
+    .tabela-itens td { min-width: 120px; }
+    .tabela-itens input[type="checkbox"] { width: auto; }
+</style>
+{% endblock %}
