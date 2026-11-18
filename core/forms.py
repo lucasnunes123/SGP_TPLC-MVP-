@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django import forms
 from django.forms import formset_factory
 
@@ -12,6 +14,7 @@ from .models import (
     MovimentacaoEstoque,
     Pesagem,
     Processamento,
+    Produto,
     Recipiente,
     Remessa,
     Tripulante,
@@ -274,3 +277,34 @@ class PesagemForm(forms.ModelForm):
 
         if not self.is_bound and self.instance.lote_id and not self.initial.get('especie'):
             self.initial['especie'] = self.instance.lote.especie_id
+
+
+class FecharTunelForm(forms.Form):
+    lote = forms.ModelChoiceField(queryset=LoteProduto.objects.all(), widget=forms.HiddenInput)
+    tunel = forms.ModelChoiceField(queryset=Armazenamento.objects.filter(tipo='TU'), widget=forms.HiddenInput)
+    temperatura_final_c = forms.DecimalField(
+        label='Temperatura final (°C)', max_digits=5, decimal_places=2, required=False,
+        widget=forms.NumberInput(attrs={'step': '0.1', 'inputmode': 'decimal', 'placeholder': 'Ex.: -18'}),
+    )
+
+
+class EmbalagemForm(forms.Form):
+    produto = forms.ModelChoiceField(queryset=Produto.objects.none())
+    quantidade = forms.IntegerField(
+        label='Quantidade de caixas', min_value=1, max_value=500,
+        widget=forms.NumberInput(attrs={'inputmode': 'numeric'}),
+    )
+    peso_liquido = forms.DecimalField(
+        label='Peso líquido por caixa (kg)', max_digits=8, decimal_places=3, min_value=Decimal('0.001'),
+        widget=forms.NumberInput(attrs={'step': '0.001', 'inputmode': 'decimal'}),
+        help_text='Vem do peso nominal do produto; ajuste se a caixa tiver outro peso.',
+    )
+    data_fabricacao = forms.DateField(
+        label='Data de fabricação', widget=forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+        help_text='A validade é calculada pelo prazo do produto.',
+    )
+
+    def __init__(self, *args, lote, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Só produtos da mesma espécie do lote
+        self.fields['produto'].queryset = Produto.objects.filter(ativo=True, especie=lote.especie_id)

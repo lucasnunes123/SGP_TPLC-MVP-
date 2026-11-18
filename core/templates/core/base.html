@@ -118,6 +118,37 @@
             background: #d5f5e3; border: 1px solid #27ae60;
             border-radius: 6px; padding: 1rem; margin-bottom: 1rem; color: #1e8449;
         }
+        /* ── Componentes compartilhados pelas telas do fluxo industrial ── */
+        .btn-secundario { background: white; color: #1a5276; border: 1px solid #1a5276; text-decoration: none; display: inline-block; }
+        .btn-secundario:hover { background: #eaf0fb; }
+        .abas { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+        .aba { padding: 0.5rem 1rem; border-radius: 20px; background: #f4f6f8; color: #333; text-decoration: none; font-weight: bold; font-size: 0.9rem; }
+        .aba-ativa { background: #1a5276; color: white; }
+        .resumo-pesagem { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+        .resumo-item { background: #f4f6f8; border-radius: 6px; padding: 0.75rem 1rem; }
+        .resumo-destaque { background: #eaf0fb; }
+        .resumo-alerta { background: #fdedec; }
+        .resumo-rotulo { display: block; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; color: #666; }
+        .resumo-valor { font-size: 1.4rem; font-weight: bold; color: #1a5276; font-variant-numeric: tabular-nums; }
+        .tabela-rolavel { overflow-x: auto; margin-bottom: 1rem; }
+        .tabela { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+        .tabela th { background: #eaf0fb; padding: 0.5rem; text-align: left; white-space: nowrap; }
+        .tabela td { padding: 0.5rem; border-bottom: 1px solid #eee; vertical-align: top; }
+        .tabela .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .tabela .acoes { white-space: nowrap; text-align: right; }
+        .tabela tfoot td { font-weight: bold; background: #f8fafc; }
+        .tag { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 10px; font-size: 0.75rem; font-weight: bold; white-space: nowrap; }
+        .tag-ent { background: #fdebd0; color: #935116; }
+        .tag-pos { background: #d5f5e3; color: #1e8449; }
+        .tag-neutra { background: #eaecee; color: #424949; }
+        .tag-alerta { background: #fdedec; color: #922b21; }
+        .leitura-linha { display: flex; gap: 0.5rem; }
+        .leitura-linha input { font-size: 1.3rem; padding: 0.8rem; }
+        .filtro { display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-end; margin-bottom: 1.5rem; }
+        .filtro .form-group { margin-bottom: 0; min-width: 150px; flex: 1; }
+        .filtro-botoes { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+        .filtro-botoes .btn { margin-top: 0; }
+        .cabecalho { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
         .alert-error {
             background: #fdedec; border: 1px solid #c0392b;
             border-radius: 6px; padding: 1rem; margin-bottom: 1rem; color: #922b21;
@@ -140,6 +171,8 @@
                 <a href="{% url 'core:listar_desembarques' %}" class="{% if url_name == 'listar_desembarques' %}active{% endif %}">Desembarques</a>
                 <a href="{% url 'core:listar_lotes' %}" class="{% if url_name in 'listar_lotes,detalhe_lote,registrar_movimentacao,registrar_processamento' %}active{% endif %}">Lotes</a>
                 <a href="{% url 'core:pesagem_inicio' %}" class="{% if url_name in 'pesagem_inicio,registrar_pesagem' %}active{% endif %}">Pesagem</a>
+                <a href="{% url 'core:painel_tunel' %}" class="{% if url_name == 'painel_tunel' %}active{% endif %}">Túnel</a>
+                <a href="{% url 'core:embalagem_inicio' %}" class="{% if url_name in 'embalagem_inicio,embalar_lote' %}active{% endif %}">Embalagem</a>
                 <a href="{% url 'core:listar_remessas' %}" class="{% if url_name in 'listar_remessas,detalhe_remessa,registrar_remessa' %}active{% endif %}">Remessas</a>
                 <a href="{% url 'core:relatorio_volumes' %}" class="{% if url_name == 'relatorio_volumes' %}active{% endif %}">Rel. Volumes</a>
                 <a href="{% url 'core:relatorio_estoque' %}" class="{% if url_name == 'relatorio_estoque' %}active{% endif %}">Rel. Estoque</a>

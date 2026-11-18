@@ -8,18 +8,31 @@ chamamos o service e mostramos o resultado.
 import csv
 from decimal import Decimal
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
-from django.db.models import Q, Sum
+from django.db.models import Min, Q, Sum
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.safestring import mark_safe
 from django.views.decorators.http import require_POST
 
-from .forms import PesagemForm
-from .models import Classificacao, LoteProduto, Pesagem, Recipiente
-from .services import OperacaoBloqueada, excluir_pesagem, registrar_pesagem
-
+from .etiquetas import codigo_barras_svg, conteudo_qr_caixa, qrcode_svg
+from .forms import EmbalagemForm, FecharTunelForm, PesagemForm
+from .models import Armazenamento, Caixa, Classificacao, FechamentoTunel, LoteProduto, Pesagem, Recipiente
+from .services import (
+    OperacaoBloqueada,
+    excluir_pesagem,
+    fechar_lote_tunel,
+    gerar_caixas,
+    peso_base_embalagem,
+    peso_embalado,
+    registrar_pesagem,
+    tuneis_abertos,
+)
 
 def _num_br(valor, casas):
     """Decimal → texto com vírgula (Excel em português, CSV separado por ';')."""
@@ -214,3 +227,217 @@ def relatorio_rendimento(request):
         'total_rendimento': total_rendimento,
     })
 
+
+
+# ── TÚNEL DE CONGELAMENTO ───────────────────────────────────────────────────
+
+FILTROS_STATUS_TUNEL = [('abertos', 'Em congelamento'), ('fechados', 'Fechados'), ('todos', 'Todos')]
+
+
+def _url_segura(request, url, padrao):
+    if url and url_has_allowed_host_and_scheme(url, allowed_hosts={request.get_host()}):
+        return url
+    return padrao
+
+
+@login_required
+def painel_tunel(request):
+    """
+    Lotes em cada túnel, montado a partir das pesagens pós-processamento.
+    Um lote está 'aberto' num túnel até alguém registrar o fechamento.
+    Filtros: período (data das pesagens), túnel e status.
+    """
+    data_inicio = request.GET.get('inicio', '')
+    data_fim = request.GET.get('fim', '')
+    tunel_id = request.GET.get('tunel', '')
+    status = request.GET.get('status', 'abertos')
+    if status not in dict(FILTROS_STATUS_TUNEL):
+        status = 'abertos'
+
+    pesagens = Pesagem.objects.filter(tipo=Pesagem.TIPO_POS, tunel__isnull=False)
+    if data_inicio:
+        pesagens = pesagens.filter(data_hora__date__gte=data_inicio)
+    if data_fim:
+        pesagens = pesagens.filter(data_hora__date__lte=data_fim)
+    if tunel_id.isdigit():
+        pesagens = pesagens.filter(tunel_id=tunel_id)
+
+    linhas = (
+        pesagens.values(
+            'tunel_id', 'tunel__nome_local', 'lote_id', 'lote__codigo_lote', 'especie__nome_comum',
+            'classificacao__grupo', 'classificacao__descricao',
+        )
+        .annotate(qtd=Sum('quantidade_recipientes'), kg=Sum('peso_liquido'), entrada=Min('data_hora'))
+        .order_by('tunel__nome_local', 'entrada')
+    )
+
+    fechamentos = {
+        (f.lote_id, f.tunel_id): f
+        for f in FechamentoTunel.objects.filter(tunel_id__in={l['tunel_id'] for l in linhas})
+    }
+    grupos = dict(Classificacao.GRUPOS)
+
+    # Monta túnel → lote → classificações
+    tuneis = {}
+    for l in linhas:
+        fechamento = fechamentos.get((l['lote_id'], l['tunel_id']))
+        if (status == 'abertos' and fechamento) or (status == 'fechados' and not fechamento):
+            continue
+        tunel = tuneis.setdefault(l['tunel_id'], {
+            'id': l['tunel_id'], 'nome': l['tunel__nome_local'], 'lotes': {}, 'qtd': 0, 'kg': Decimal('0'),
+        })
+        lote = tunel['lotes'].setdefault(l['lote_id'], {
+            'id': l['lote_id'], 'codigo': l['lote__codigo_lote'], 'especie': l['especie__nome_comum'],
+            'entrada': l['entrada'], 'fechamento': fechamento, 'classificacoes': [], 'qtd': 0, 'kg': Decimal('0'),
+        })
+        lote['entrada'] = min(lote['entrada'], l['entrada'])
+        lote['classificacoes'].append({
+            'nome': f"{grupos.get(l['classificacao__grupo'], '—')} {l['classificacao__descricao'] or ''}".strip(),
+            'qtd': l['qtd'], 'kg': l['kg'],
+        })
+        for alvo in (lote, tunel):
+            alvo['qtd'] += l['qtd']
+            alvo['kg'] += l['kg']
+
+    tuneis = list(tuneis.values())
+    for t in tuneis:
+        t['lotes'] = list(t['lotes'].values())
+
+    return render(request, 'core/tunel_painel.html', {
+        'tuneis': tuneis,
+        'total_qtd': sum(t['qtd'] for t in tuneis),
+        'total_kg': sum((t['kg'] for t in tuneis), Decimal('0')),
+        'todos_tuneis': Armazenamento.objects.filter(tipo='TU').order_by('nome_local'),
+        'filtros_status': FILTROS_STATUS_TUNEL,
+        'status': status,
+        'tunel_id': tunel_id,
+        'data_inicio': data_inicio,
+        'data_fim': data_fim,
+        'pode_fechar': request.user.has_perm('core.add_fechamentotunel'),
+    })
+
+
+@login_required
+@permission_required('core.add_fechamentotunel', raise_exception=True)
+@require_POST
+def fechar_tunel_view(request):
+    voltar = _url_segura(request, request.POST.get('next'), reverse('core:painel_tunel'))
+    form = FecharTunelForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, 'Dados inválidos para fechar o túnel.')
+        return redirect(voltar)
+    lote, tunel = form.cleaned_data['lote'], form.cleaned_data['tunel']
+    try:
+        fechar_lote_tunel(lote, tunel, request.user,
+                          temperatura_final_c=form.cleaned_data['temperatura_final_c'])
+    except OperacaoBloqueada as erro:
+        messages.error(request, str(erro))
+    else:
+        messages.success(request, f'Lote {lote} fechado no {tunel}. Liberado para embalagem.')
+    return redirect(voltar)
+
+
+# ── EMBALAGEM ───────────────────────────────────────────────────────────────
+
+def _situacao_embalagem(lote):
+    """Resumo usado na lista de lotes e na tela de embalagem."""
+    base = peso_base_embalagem(lote)
+    embalado = peso_embalado(lote)
+    abertos = tuneis_abertos(lote)
+    return {
+        'base': base,
+        'embalado': embalado,
+        'disponivel': max(base - embalado, Decimal('0')),
+        'tuneis_abertos': abertos,
+        'pronto': not abertos and base > embalado,
+    }
+
+
+@login_required
+def embalagem_inicio(request):
+    codigo = request.GET.get('codigo', '').strip()
+    if codigo:
+        lote = LoteProduto.objects.filter(codigo_lote__iexact=codigo).first()
+        if lote:
+            return redirect('core:embalar_lote', pk=lote.pk)
+        messages.error(request, f'Lote "{codigo}" não encontrado.')
+
+    lotes = list(
+        LoteProduto.objects.filter(status_estoque='N')
+        .select_related('especie').order_by('-created_at')[:15]
+    )
+    for lote in lotes:
+        lote.situacao = _situacao_embalagem(lote)
+    return render(request, 'core/embalagem_inicio.html', {'lotes': lotes})
+
+
+@login_required
+@permission_required('core.add_caixa', raise_exception=True)
+def embalar_lote(request, pk):
+    lote = get_object_or_404(LoteProduto.objects.select_related('especie'), pk=pk)
+
+    if request.method == 'POST':
+        form = EmbalagemForm(request.POST, lote=lote)
+        if form.is_valid():
+            dados = form.cleaned_data
+            try:
+                caixas = gerar_caixas(lote, dados['produto'], dados['quantidade'], dados['peso_liquido'],
+                                      dados['data_fabricacao'], request.user)
+            except OperacaoBloqueada as erro:
+                form.add_error(None, str(erro))
+            else:
+                messages.success(request, f'{len(caixas)} caixa(s) geradas. Imprima as etiquetas.')
+                ids = ','.join(str(c.pk) for c in caixas)
+                return redirect(f"{reverse('core:imprimir_etiquetas')}?ids={ids}")
+    else:
+        form = EmbalagemForm(lote=lote, initial={'data_fabricacao': timezone.localdate(), 'quantidade': 1})
+
+    produtos = form.fields['produto'].queryset
+    return render(request, 'core/embalagem_form.html', {
+        'form': form,
+        'lote': lote,
+        'situacao': _situacao_embalagem(lote),
+        'caixas': lote.caixas.select_related('produto', 'local').order_by('numero'),
+        'pesos_nominais': {str(p.pk): str(p.peso_nominal_kg) for p in produtos},
+        'sem_produto': not produtos.exists(),
+    })
+
+
+# ── ETIQUETAS ───────────────────────────────────────────────────────────────
+
+@login_required
+def imprimir_etiquetas(request):
+    """
+    Página só com as etiquetas, no tamanho da etiqueta (100 × 70 mm), para
+    imprimir pelo navegador. ?ids=1,2,3 (caixas recém-geradas) ou ?lote=<pk>.
+    """
+    caixas = Caixa.objects.select_related('produto__especie', 'produto__classificacao', 'lote').order_by('numero')
+    ids = [i for i in request.GET.get('ids', '').split(',') if i.isdigit()]
+    lote_id = request.GET.get('lote', '')
+    if ids:
+        caixas = caixas.filter(pk__in=ids)
+    elif lote_id.isdigit():
+        caixas = caixas.filter(lote_id=lote_id).exclude(status=Caixa.STATUS_BAIXADA)
+    else:
+        raise Http404('Informe as caixas (ids) ou o lote.')
+
+    etiquetas = [
+        {
+            'caixa': caixa,
+            'barras_svg': mark_safe(codigo_barras_svg(caixa.numero)),
+            'qr_svg': mark_safe(qrcode_svg(conteudo_qr_caixa(caixa))),
+        }
+        for caixa in caixas
+    ]
+    if not etiquetas:
+        raise Http404('Nenhuma caixa encontrada.')
+
+    voltar = reverse('core:embalar_lote', args=[etiquetas[0]['caixa'].lote_id])
+    return render(request, 'core/etiquetas_caixas.html', {
+        'etiquetas': etiquetas,
+        'empresa': {
+            'nome': settings.ETIQUETA_EMPRESA, 'cnpj': settings.ETIQUETA_CNPJ,
+            'sif': settings.ETIQUETA_SIF, 'endereco': settings.ETIQUETA_ENDERECO,
+        },
+        'voltar': voltar,
+    })

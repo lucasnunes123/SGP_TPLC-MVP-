@@ -70,10 +70,6 @@
 {{ taras|json_script:"taras-recipientes" }}
 
 <style>
-    .cabecalho { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
-    .abas { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-    .aba { padding: 0.5rem 1rem; border-radius: 20px; background: #f4f6f8; color: #333; text-decoration: none; font-weight: bold; font-size: 0.9rem; }
-    .aba-ativa { background: #1a5276; color: white; }
     .grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 1rem; }
     .balanca { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; align-items: center;
                background: #f8fafc; border: 1px solid #dbe4ee; border-radius: 8px; padding: 1rem; margin-bottom: 1.2rem; }
@@ -82,7 +78,6 @@
     .liquido-valor { display: block; font-size: 2.2rem; font-weight: bold; color: #1e8449; font-variant-numeric: tabular-nums; }
     .liquido-valor.invalido { color: #c0392b; }
     .btn-grande { width: 100%; padding: 1rem; font-size: 1.15rem; }
-    .resumo-rotulo { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; color: #666; }
 </style>
 {% endblock %}
 

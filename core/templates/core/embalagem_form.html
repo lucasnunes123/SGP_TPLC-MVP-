@@ -1,0 +1,123 @@
+{% extends "core/base.html" %}
+
+{% block title %}Embalar — {{ lote.codigo_lote }} — SGEP{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="cabecalho">
+        <div>
+            <h2 style="margin-bottom:0.3rem;">Embalagem</h2>
+            <p style="color:#666;">
+                Lote <a href="{% url 'core:detalhe_lote' lote.pk %}"><strong>{{ lote.codigo_lote }}</strong></a> · {{ lote.especie }}
+            </p>
+        </div>
+        {% if caixas %}
+        <a href="{% url 'core:imprimir_etiquetas' %}?lote={{ lote.pk }}" class="btn btn-secundario" style="margin-top:0;">Reimprimir todas as etiquetas</a>
+        {% endif %}
+    </div>
+
+    <div class="resumo-pesagem">
+        <div class="resumo-item"><span class="resumo-rotulo">Para embalar</span><span class="resumo-valor">{{ situacao.base|floatformat:"1g" }} kg</span></div>
+        <div class="resumo-item"><span class="resumo-rotulo">Já embalado</span><span class="resumo-valor">{{ situacao.embalado|floatformat:"1g" }} kg</span></div>
+        <div class="resumo-item resumo-destaque"><span class="resumo-rotulo">Restante</span><span class="resumo-valor">{{ situacao.disponivel|floatformat:"1g" }} kg</span></div>
+    </div>
+
+    {% if situacao.tuneis_abertos %}
+        <div class="alert-error">
+            Lote ainda em congelamento ({{ situacao.tuneis_abertos|join:", " }}).
+            <a href="{% url 'core:painel_tunel' %}">Feche o túnel</a> antes de embalar.
+        </div>
+    {% elif sem_produto %}
+        <div class="alert-error">
+            Nenhum produto ativo cadastrado para {{ lote.especie }}. Cadastre em
+            <a href="{% url 'admin:core_produto_add' %}">Admin → Produtos</a>.
+        </div>
+    {% else %}
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+            <div class="alert-error">{% for erro in form.non_field_errors %}{{ erro }}{% endfor %}</div>
+        {% endif %}
+        <div class="grade">
+            {% for field in form %}
+            <div class="form-group">
+                {{ field.label_tag }}
+                {{ field }}
+                {% if field.help_text %}<span class="helptext">{{ field.help_text }}</span>{% endif %}
+                {{ field.errors }}
+            </div>
+            {% endfor %}
+        </div>
+        <p id="total-preview" class="total-preview" aria-live="polite"></p>
+        <button type="submit" class="btn btn-grande">Gerar caixas e imprimir etiquetas</button>
+    </form>
+    {% endif %}
+
+    <p class="section-title">Caixas deste lote ({{ caixas|length }})</p>
+    {% if caixas %}
+    <div class="tabela-rolavel">
+    <table class="tabela">
+        <thead>
+            <tr><th>Nº caixa</th><th>Produto</th><th class="num">Peso (kg)</th><th>Fabricação</th><th>Validade</th><th>Situação</th><th></th></tr>
+        </thead>
+        <tbody>
+        {% for c in caixas %}
+            <tr>
+                <td><strong>{{ c.numero }}</strong></td>
+                <td>{{ c.produto.descricao }}</td>
+                <td class="num">{{ c.peso_liquido|floatformat:"3g" }}</td>
+                <td>{{ c.data_fabricacao|date:"d/m/Y" }}</td>
+                <td>{{ c.data_validade|date:"d/m/Y" }}</td>
+                <td><span class="tag {% if c.status == 'EST' %}tag-pos{% elif c.status == 'EMB' %}tag-ent{% else %}tag-neutra{% endif %}">{{ c.get_status_display }}</span>{% if c.local %}<br><small>{{ c.local }}</small>{% endif %}</td>
+                <td class="acoes"><a href="{% url 'core:imprimir_etiquetas' %}?ids={{ c.pk }}">etiqueta</a></td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}
+        <p style="color:#888;">Nenhuma caixa gerada ainda.</p>
+    {% endif %}
+
+    <a href="{% url 'core:embalagem_inicio' %}" style="color:#888;">← Trocar de lote</a>
+</div>
+
+{{ pesos_nominais|json_script:"pesos-nominais" }}
+
+<style>
+    .grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 1rem; }
+    .btn-grande { width: 100%; padding: 1rem; font-size: 1.15rem; }
+    .total-preview { font-weight: bold; color: #1a5276; min-height: 1.4em; }
+    .total-preview.excesso { color: #c0392b; }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Ao escolher o produto, sugere o peso nominal; mostra o total da operação e avisa excesso.
+    (function () {
+        var pesos = JSON.parse(document.getElementById('pesos-nominais').textContent);
+        var produto = document.getElementById('id_produto');
+        var qtd = document.getElementById('id_quantidade');
+        var peso = document.getElementById('id_peso_liquido');
+        var saida = document.getElementById('total-preview');
+        if (!produto) { return; }
+        var restante = {{ situacao.disponivel|stringformat:"s" }};
+        var fmt = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 3 });
+
+        function atualizar() {
+            var total = (parseInt(qtd.value, 10) || 0) * (parseFloat(String(peso.value).replace(',', '.')) || 0);
+            if (!total) { saida.textContent = ''; return; }
+            saida.textContent = 'Total desta operação: ' + fmt.format(total) + ' kg (restam ' + fmt.format(restante) + ' kg no lote)';
+            saida.classList.toggle('excesso', total > restante);
+        }
+        produto.addEventListener('change', function () {
+            if (pesos[produto.value]) { peso.value = pesos[produto.value]; }
+            atualizar();
+        });
+        [qtd, peso].forEach(function (el) { el.addEventListener('input', atualizar); });
+        if (!peso.value && pesos[produto.value]) { peso.value = pesos[produto.value]; }
+        atualizar();
+    })();
+</script>
+{% endblock %}

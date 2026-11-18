@@ -560,10 +560,23 @@ class Produto(TimeStampedModel):
     embalagem = models.CharField(max_length=50, help_text='Ex.: "Caixa papelão 20 kg", "Saco 1 kg × 10".')
     peso_nominal_kg = models.DecimalField('Peso nominal (kg)', max_digits=8, decimal_places=3)
     validade_dias = models.PositiveIntegerField(default=365, help_text='Usado para calcular a validade da caixa.')
+    CONSERVACAO_CONGELADO = 'CONG'
+    CONSERVACAO_RESFRIADO = 'RESF'
+    conservacao = models.CharField(
+        'Conservação', max_length=4, default=CONSERVACAO_CONGELADO,
+        choices=[(CONSERVACAO_CONGELADO, 'Congelado'), (CONSERVACAO_RESFRIADO, 'Resfriado')],
+    )
     ativo = models.BooleanField(default=True)
 
     class Meta:
         ordering = ['descricao']
+
+    @property
+    def instrucao_conservacao(self):
+        """Texto impresso na etiqueta."""
+        if self.conservacao == self.CONSERVACAO_RESFRIADO:
+            return 'Conservar resfriado entre 0 °C e 4 °C'
+        return 'Conservar congelado a -18 °C ou mais frio'
 
     def __str__(self):
         return f"{self.codigo} - {self.descricao}"

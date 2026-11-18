@@ -129,10 +129,93 @@ def fechar_lote_tunel(lote, tunel, usuario, data_hora=None, temperatura_final_c=
     )
 
 
+def tuneis_abertos(lote):
+    """Túneis que receberam o lote (pesagem pós) e ainda não foram fechados para ele."""
+    from .models import Armazenamento
+    com_pesagem = Pesagem.objects.filter(lote=lote, tipo=Pesagem.TIPO_POS, tunel__isnull=False).values('tunel')
+    fechados = FechamentoTunel.objects.filter(lote=lote).values('tunel')
+    return list(Armazenamento.objects.filter(pk__in=com_pesagem).exclude(pk__in=fechados))
+
+
+# ── EMBALAGEM ───────────────────────────────────────────────────────────────
+
+# Margem sobre o peso do lote: o glaciamento (camada de gelo) e a precisão de
+# balanças diferentes fazem o peso embalado passar um pouco do pesado no salão.
+TOLERANCIA_EMBALAGEM = Decimal('0.05')
+MAX_CAIXAS_POR_VEZ = 500
+
+
+def peso_base_embalagem(lote):
+    """Quanto o lote tem para embalar: o processado no salão ou, sem salão, o peso do lote."""
+    return lote.peso_processado_kg or Decimal(lote.peso_liquido)
+
+
+def peso_embalado(lote):
+    return (
+        lote.caixas.exclude(status=Caixa.STATUS_BAIXADA).aggregate(t=Sum('peso_liquido'))['t']
+        or Decimal('0')
+    )
+
+
+@transaction.atomic
+def gerar_caixas(lote, produto, quantidade, peso_liquido, data_fabricacao, usuario):
+    """Cria `quantidade` caixas do mesmo produto e peso. Devolve a lista criada."""
+    # Trava o lote: duas estações embalando o mesmo lote não passam juntas do limite
+    lote = LoteProduto.objects.select_for_update().get(pk=lote.pk)
+    peso_liquido = Decimal(peso_liquido)
+
+    if lote.status_estoque == 'E':
+        raise OperacaoBloqueada(f'Lote {lote} já foi expedido.')
+    if not 1 <= quantidade <= MAX_CAIXAS_POR_VEZ:
+        raise OperacaoBloqueada(f'Quantidade deve ser entre 1 e {MAX_CAIXAS_POR_VEZ} caixas.')
+    if peso_liquido <= 0:
+        raise OperacaoBloqueada('Peso por caixa deve ser maior que zero.')
+    if not produto.ativo:
+        raise OperacaoBloqueada(f'Produto {produto} está inativo.')
+    if produto.especie_id != lote.especie_id:
+        raise OperacaoBloqueada(f'Produto {produto} é de {produto.especie}, mas o lote é de {lote.especie}.')
+
+    abertos = tuneis_abertos(lote)
+    if abertos:
+        nomes = ', '.join(str(t) for t in abertos)
+        raise OperacaoBloqueada(f'Lote {lote} ainda está em túnel aberto ({nomes}). Feche o túnel antes de embalar.')
+
+    base = peso_base_embalagem(lote)
+    ja_embalado = peso_embalado(lote)
+    novo_total = ja_embalado + peso_liquido * quantidade
+    limite = base * (1 + TOLERANCIA_EMBALAGEM)
+    if novo_total > limite:
+        disponivel = max(base - ja_embalado, Decimal('0'))
+        raise OperacaoBloqueada(
+            f'Excesso de embalagem: o lote tem {base:.3f} kg e já foram embalados {ja_embalado:.3f} kg. '
+            f'Restam {disponivel:.3f} kg; estas caixas somam {peso_liquido * quantidade:.3f} kg.'
+        )
+
+    return [
+        Caixa.objects.create(
+            lote=lote, produto=produto, peso_liquido=peso_liquido,
+            data_fabricacao=data_fabricacao, created_by=usuario,
+        )
+        for _ in range(quantidade)
+    ]
+
+
+def extrair_numero_caixa(texto_lido):
+    """
+    O leitor pode ler o código de barras (só o número) ou o QR da etiqueta
+    ('CX:0000000001|LT:...'). Devolve sempre só o número da caixa.
+    """
+    texto = (texto_lido or '').strip()
+    for parte in texto.split('|'):
+        if parte.upper().startswith('CX:'):
+            return parte[3:].strip()
+    return texto
+
+
 # ── CÂMARA FRIA ─────────────────────────────────────────────────────────────
 
 def _buscar_caixa_travada(numero):
-    numero = (numero or '').strip()
+    numero = extrair_numero_caixa(numero)
     try:
         return Caixa.objects.select_for_update().select_related('produto', 'local').get(numero=numero)
     except Caixa.DoesNotExist:

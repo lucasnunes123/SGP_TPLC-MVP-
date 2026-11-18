@@ -33,4 +33,9 @@ urlpatterns = [
     path('pesagem/', views_industria.pesagem_inicio, name='pesagem_inicio'),
     path('lotes/<int:pk>/pesagem/<str:tipo>/', views_industria.registrar_pesagem_view, name='registrar_pesagem'),
     path('pesagens/<int:pk>/excluir/', views_industria.excluir_pesagem_view, name='excluir_pesagem'),
+    path('tunel/',                     views_industria.painel_tunel,       name='painel_tunel'),
+    path('tunel/fechar/',              views_industria.fechar_tunel_view,  name='fechar_tunel'),
+    path('embalagem/',                 views_industria.embalagem_inicio,   name='embalagem_inicio'),
+    path('lotes/<int:pk>/embalagem/',  views_industria.embalar_lote,       name='embalar_lote'),
+    path('caixas/etiquetas/',          views_industria.imprimir_etiquetas, name='imprimir_etiquetas'),
 ]

@@ -77,3 +77,10 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 LOGIN_REDIRECT_URL  = '/'
 LOGOUT_REDIRECT_URL = '/accounts/login/'
+
+# Dados do estabelecimento impressos nas etiquetas das caixas (rotulagem).
+# Defina no .env para não precisar alterar código.
+ETIQUETA_EMPRESA  = config('ETIQUETA_EMPRESA',  default='Terminal Pesqueiro de Luiz Correia')
+ETIQUETA_CNPJ     = config('ETIQUETA_CNPJ',     default='')
+ETIQUETA_SIF      = config('ETIQUETA_SIF',      default='')
+ETIQUETA_ENDERECO = config('ETIQUETA_ENDERECO', default='Luís Correia - PI')

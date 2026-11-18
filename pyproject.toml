@@ -13,7 +13,8 @@ dependencies = [
     "python-dotenv (>=1.2.2,<2.0.0)",
     "dj-database-url (>=3.1.2,<4.0.0)",
     "qrcode[pil] (>=8.2,<9.0) ; python_version >= \"3.13\" and python_version < \"4.0\"",
-    "python-decouple (>=3.8,<4.0)"
+    "python-decouple (>=3.8,<4.0)",
+    "python-barcode (>=0.15,<0.16)"
 ]
 
 

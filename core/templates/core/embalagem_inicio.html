@@ -1,0 +1,50 @@
+{% extends "core/base.html" %}
+
+{% block title %}Embalagem — SGEP{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>Embalagem</h2>
+
+    <form method="get" class="leitura">
+        <label for="codigo">Leia o QR Code da etiqueta do lote ou digite o código</label>
+        <div class="leitura-linha">
+            <input type="text" id="codigo" name="codigo" autofocus autocomplete="off" placeholder="Ex.: 20261116-RGP001-0001">
+            <button type="submit" class="btn" style="margin-top:0;">Abrir</button>
+        </div>
+    </form>
+
+    <p class="section-title">Lotes recentes em estoque</p>
+    {% if lotes %}
+    <div class="tabela-rolavel">
+    <table class="tabela">
+        <thead>
+            <tr><th>Lote</th><th>Espécie</th><th class="num">Para embalar</th><th class="num">Embalado</th><th class="num">Restante</th><th>Situação</th></tr>
+        </thead>
+        <tbody>
+        {% for lote in lotes %}
+            <tr>
+                <td><a href="{% url 'core:embalar_lote' lote.pk %}"><strong>{{ lote.codigo_lote }}</strong></a></td>
+                <td>{{ lote.especie }}</td>
+                <td class="num">{{ lote.situacao.base|floatformat:"1g" }} kg</td>
+                <td class="num">{{ lote.situacao.embalado|floatformat:"1g" }} kg</td>
+                <td class="num">{{ lote.situacao.disponivel|floatformat:"1g" }} kg</td>
+                <td>
+                    {% if lote.situacao.tuneis_abertos %}
+                        <span class="tag tag-ent">No túnel</span>
+                    {% elif lote.situacao.pronto %}
+                        <span class="tag tag-pos">Pronto</span>
+                    {% else %}
+                        <span class="tag tag-neutra">Embalado</span>
+                    {% endif %}
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}
+        <p style="color:#888;">Nenhum lote em estoque.</p>
+    {% endif %}
+</div>
+{% endblock %}

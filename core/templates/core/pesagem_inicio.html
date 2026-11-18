@@ -6,7 +6,7 @@
 <div class="card">
     <h2>Pesagem</h2>
 
-    <div class="abas" role="tablist">
+    <div class="abas" role="tablist" style="margin-bottom:1.5rem;">
         {% for valor, rotulo in tipos %}
             <a href="?tipo={{ valor }}" class="aba {% if valor == tipo %}aba-ativa{% endif %}" role="tab"
                aria-selected="{% if valor == tipo %}true{% else %}false{% endif %}">{{ rotulo }}</a>
@@ -39,12 +39,7 @@
 </div>
 
 <style>
-    .abas { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
-    .aba { padding: 0.6rem 1.2rem; border-radius: 20px; background: #f4f6f8; color: #333; text-decoration: none; font-weight: bold; }
-    .aba-ativa { background: #1a5276; color: white; }
     .leitura label { margin-bottom: 0.5rem; }
-    .leitura-linha { display: flex; gap: 0.5rem; }
-    .leitura-linha input { font-size: 1.3rem; padding: 0.8rem; }
     .lista-lotes { display: grid; gap: 0.5rem; }
     .lote-item { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.9rem 1rem; border: 1px solid #ddd;
                  border-radius: 6px; text-decoration: none; color: #333; min-height: 44px; }
