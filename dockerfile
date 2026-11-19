@@ -13,7 +13,7 @@ RUN pip install poetry
 COPY pyproject.toml poetry.lock /app/
 
 # Instala as dependências sem criar ambiente virtual dentro do container
-RUN poetry config virtualenvs.create false && poetry install --no-interaction --no-ansi
+RUN poetry config virtualenvs.create false && poetry install --only main --no-root --no-interaction --no-ansi
 
 COPY . /app/
 
