@@ -53,7 +53,7 @@
                         {{ lote.get_status_estoque_display }}
                     </span>
                 </td>
-                <td style="padding:0.6rem;">{{ lote.desembarque.embarcacao }}</td>
+                <td style="padding:0.6rem;">{{ lote.desembarque.origem_display }}</td>
                 <td style="padding:0.6rem;">
                     <a href="{% url 'core:detalhe_lote' lote.pk %}">Ver</a>
                     &nbsp;|&nbsp;

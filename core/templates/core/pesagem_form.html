@@ -1,0 +1,118 @@
+{% extends "core/base.html" %}
+
+{% block title %}{{ tipo_display }} — {{ lote.codigo_lote }} — SGEP{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="cabecalho">
+        <div>
+            <h2 style="margin-bottom:0.3rem;">{{ tipo_display }}</h2>
+            <p style="color:#666;">
+                Lote <a href="{% url 'core:detalhe_lote' lote.pk %}"><strong>{{ lote.codigo_lote }}</strong></a>
+                · {{ lote.especie }}
+            </p>
+        </div>
+        <div class="abas">
+            <a href="{% url 'core:registrar_pesagem' lote.pk 'ENT' %}" class="aba {% if tipo == 'ENT' %}aba-ativa{% endif %}">Entrada</a>
+            <a href="{% url 'core:registrar_pesagem' lote.pk 'POS' %}" class="aba {% if tipo == 'POS' %}aba-ativa{% endif %}">Pós-processamento</a>
+        </div>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+            <div class="alert-error">{% for erro in form.non_field_errors %}{{ erro }}{% endfor %}</div>
+        {% endif %}
+
+        <div class="grade">
+            {% for field in form %}
+                {% if field.name != 'peso_bruto' and field.name != 'foto' %}
+                <div class="form-group">
+                    {{ field.label_tag }}
+                    {{ field }}
+                    {% if field.help_text %}<span class="helptext">{{ field.help_text }}</span>{% endif %}
+                    {{ field.errors }}
+                </div>
+                {% endif %}
+            {% endfor %}
+        </div>
+
+        <div class="balanca">
+            <div class="form-group" style="margin-bottom:0;">
+                {{ form.peso_bruto.label_tag }}
+                {{ form.peso_bruto }}
+                <span class="helptext">{{ form.peso_bruto.help_text }}</span>
+                {{ form.peso_bruto.errors }}
+            </div>
+            <div class="liquido" aria-live="polite">
+                <span class="resumo-rotulo">Tara <span id="tara-preview">0,000</span> kg · Líquido</span>
+                <span id="liquido-preview" class="liquido-valor">—</span>
+            </div>
+        </div>
+
+        <div class="form-group">
+            {{ form.foto.label_tag }}
+            {{ form.foto }}
+            <span class="helptext">Opcional. No tablet, abre a câmera.</span>
+            {{ form.foto.errors }}
+        </div>
+
+        <button type="submit" class="btn btn-grande">Gravar pesagem</button>
+    </form>
+
+    <p class="section-title">Pesagens deste lote</p>
+    {% include "core/_pesagens_lote.html" with voltar=tipo %}
+
+    <br>
+    <a href="{% url 'core:pesagem_inicio' %}?tipo={{ tipo }}" style="color:#888;">← Trocar de lote</a>
+</div>
+
+{{ taras|json_script:"taras-recipientes" }}
+
+<style>
+    .grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 1rem; }
+    .balanca { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; align-items: center;
+               background: #f8fafc; border: 1px solid #dbe4ee; border-radius: 8px; padding: 1rem; margin-bottom: 1.2rem; }
+    .balanca input { font-size: 1.8rem; padding: 0.6rem; font-variant-numeric: tabular-nums; }
+    .liquido { text-align: right; }
+    .liquido-valor { display: block; font-size: 2.2rem; font-weight: bold; color: #1e8449; font-variant-numeric: tabular-nums; }
+    .liquido-valor.invalido { color: #c0392b; }
+    .btn-grande { width: 100%; padding: 1rem; font-size: 1.15rem; }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Mostra tara e líquido enquanto o operador digita. É só uma prévia:
+    // o valor gravado é sempre recalculado no servidor (Pesagem.save()).
+    (function () {
+        var taras = JSON.parse(document.getElementById('taras-recipientes').textContent);
+        var bruto = document.getElementById('id_peso_bruto');
+        var recipiente = document.getElementById('id_recipiente');
+        var qtd = document.getElementById('id_quantidade_recipientes');
+        var saidaTara = document.getElementById('tara-preview');
+        var saidaLiquido = document.getElementById('liquido-preview');
+        var fmt = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+
+        function atualizar() {
+            var tara = (parseFloat(taras[recipiente.value]) || 0) * (parseInt(qtd.value, 10) || 0);
+            var valorBruto = parseFloat(String(bruto.value).replace(',', '.'));
+            saidaTara.textContent = fmt.format(tara);
+            if (isNaN(valorBruto)) {
+                saidaLiquido.textContent = '—';
+                saidaLiquido.classList.remove('invalido');
+                return;
+            }
+            var liquido = valorBruto - tara;
+            saidaLiquido.textContent = fmt.format(liquido) + ' kg';
+            saidaLiquido.classList.toggle('invalido', liquido <= 0);
+        }
+
+        [bruto, recipiente, qtd].forEach(function (el) {
+            el.addEventListener('input', atualizar);
+            el.addEventListener('change', atualizar);
+        });
+        atualizar();
+    })();
+</script>
+{% endblock %}

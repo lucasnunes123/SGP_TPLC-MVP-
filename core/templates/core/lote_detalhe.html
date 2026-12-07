@@ -37,9 +37,42 @@
         <tr><td style="padding:0.4rem; color:#888;">Registrado por</td><td>{{ lote.created_by|default:"—" }}</td></tr>
     </table>
 
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+        <p class="section-title" style="flex:1;">Pesagens e Rendimento</p>
+        {% if perms.core.add_pesagem and lote.status_estoque != 'E' %}
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <a href="{% url 'core:registrar_pesagem' lote.pk 'ENT' %}" class="btn" style="text-decoration:none; margin-top:0; padding:0.5rem 1rem;">+ Pesagem de entrada</a>
+            <a href="{% url 'core:registrar_pesagem' lote.pk 'POS' %}" class="btn" style="text-decoration:none; margin-top:0; padding:0.5rem 1rem;">+ Pesagem pós-processamento</a>
+        </div>
+        {% endif %}
+    </div>
+    {% include "core/_pesagens_lote.html" with pesagens=lote.pesagens.all voltar="" %}
+
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+        <p class="section-title" style="flex:1;">Caixas</p>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            {% if perms.core.add_caixa and lote.status_estoque != 'E' %}
+            <a href="{% url 'core:embalar_lote' lote.pk %}" class="btn" style="text-decoration:none; margin-top:0; padding:0.5rem 1rem;">Embalar</a>
+            {% endif %}
+            {% if lote.caixas.exists %}
+            <a href="{% url 'core:imprimir_etiquetas' %}?lote={{ lote.pk }}" class="btn btn-secundario" style="margin-top:0; padding:0.5rem 1rem;">Etiquetas</a>
+            {% endif %}
+        </div>
+    </div>
+    {% with caixas=lote.caixas.all %}
+    {% if caixas %}
+        <p>{{ caixas|length }} caixa(s) ·
+        {% regroup caixas|dictsort:"status" by get_status_display as por_status %}
+        {% for grupo in por_status %}{{ grupo.list|length }} {{ grupo.grouper|lower }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+    {% else %}
+        <p style="color:#888;">Nenhuma caixa embalada.</p>
+    {% endif %}
+    {% endwith %}
+
     <p class="section-title">Origem — Desembarque</p>
     <table style="width:100%; font-size:0.95rem; margin-bottom:1rem;">
-        <tr><td style="padding:0.4rem; color:#888; width:180px;">Embarcação</td><td>{{ lote.desembarque.embarcacao }}</td></tr>
+        <tr><td style="padding:0.4rem; color:#888; width:180px;">Origem</td><td>{{ lote.desembarque.origem_display }}</td></tr>
+        <tr><td style="padding:0.4rem; color:#888; width:180px;">Fornecedor</td><td>{{ lote.desembarque.fornecedor|default:"—" }}</td></tr>
         <tr><td style="padding:0.4rem; color:#888;">Data/Hora</td><td>{{ lote.desembarque.data_hora|date:"d/m/Y H:i" }}</td></tr>
         <tr><td style="padding:0.4rem; color:#888;">Local</td><td>{{ lote.desembarque.local }}</td></tr>
         <tr><td style="padding:0.4rem; color:#888;">Nota Fiscal</td><td>{{ lote.desembarque.numero_nota_fiscal|default:"—" }}</td></tr>

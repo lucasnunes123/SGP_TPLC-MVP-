@@ -1,0 +1,131 @@
+{% extends "core/base.html" %}
+
+{% block title %}Túneis de Congelamento — SGEP{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>Túneis de Congelamento</h2>
+
+    <form method="get" class="filtro">
+        <div class="form-group">
+            <label for="status">Situação</label>
+            <select id="status" name="status">
+                {% for valor, rotulo in filtros_status %}
+                    <option value="{{ valor }}" {% if valor == status %}selected{% endif %}>{{ rotulo }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="tunel">Túnel</label>
+            <select id="tunel" name="tunel">
+                <option value="">Todos</option>
+                {% for t in todos_tuneis %}
+                    <option value="{{ t.pk }}" {% if t.pk|stringformat:"s" == tunel_id %}selected{% endif %}>{{ t.nome_local }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="inicio">De</label>
+            <input type="date" id="inicio" name="inicio" value="{{ data_inicio }}">
+        </div>
+        <div class="form-group">
+            <label for="fim">Até</label>
+            <input type="date" id="fim" name="fim" value="{{ data_fim }}">
+        </div>
+        <div class="filtro-botoes">
+            <button type="submit" class="btn">Consultar</button>
+        </div>
+    </form>
+
+    <div class="resumo-pesagem">
+        <div class="resumo-item"><span class="resumo-rotulo">Túneis com carga</span><span class="resumo-valor">{{ tuneis|length }}</span></div>
+        <div class="resumo-item"><span class="resumo-rotulo">Recipientes</span><span class="resumo-valor">{{ total_qtd }}</span></div>
+        <div class="resumo-item resumo-destaque"><span class="resumo-rotulo">Peso total</span><span class="resumo-valor">{{ total_kg|floatformat:"1g" }} kg</span></div>
+    </div>
+
+    {% for tunel in tuneis %}
+        <p class="section-title">{{ tunel.nome }} — {{ tunel.lotes|length }} lote(s) · {{ tunel.qtd }} recip. · {{ tunel.kg|floatformat:"1g" }} kg</p>
+        <div class="tabela-rolavel">
+        <table class="tabela">
+            <thead>
+                <tr>
+                    <th>Lote</th>
+                    <th>Entrada</th>
+                    <th>Espécie</th>
+                    <th>Classificação</th>
+                    <th class="num">Qtd.</th>
+                    <th class="num">Peso (kg)</th>
+                    <th>Situação</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for lote in tunel.lotes %}
+                {% for c in lote.classificacoes %}
+                <tr>
+                    {% if forloop.first %}
+                    <td rowspan="{{ lote.classificacoes|length }}"><a href="{% url 'core:detalhe_lote' lote.id %}"><strong>{{ lote.codigo }}</strong></a></td>
+                    <td rowspan="{{ lote.classificacoes|length }}">{{ lote.entrada|date:"d/m/Y H:i" }}<br><small style="color:#888;">há {{ lote.entrada|timesince }}</small></td>
+                    <td rowspan="{{ lote.classificacoes|length }}">{{ lote.especie }}</td>
+                    {% endif %}
+                    <td>{{ c.nome }}</td>
+                    <td class="num">{{ c.qtd }}</td>
+                    <td class="num">{{ c.kg|floatformat:"3g" }}</td>
+                    {% if forloop.first %}
+                    <td rowspan="{{ lote.classificacoes|length }}">
+                        {% if lote.fechamento %}
+                            <span class="tag tag-pos">Fechado</span><br>
+                            <small>{{ lote.fechamento.data_hora|date:"d/m H:i" }}{% if lote.fechamento.temperatura_final_c is not None %} · {{ lote.fechamento.temperatura_final_c }} °C{% endif %}</small>
+                        {% elif pode_fechar %}
+                            <form method="post" action="{% url 'core:fechar_tunel' %}" class="form-fechar"
+                                  data-confirmar="Fechar o lote {{ lote.codigo }} no {{ tunel.nome }}? Depois disso o lote não recebe mais pesagens neste túnel.">
+                                {% csrf_token %}
+                                <input type="hidden" name="lote" value="{{ lote.id }}">
+                                <input type="hidden" name="tunel" value="{{ tunel.id }}">
+                                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                <input type="number" name="temperatura_final_c" step="0.1" inputmode="decimal"
+                                       placeholder="Temp. °C" aria-label="Temperatura final (°C)">
+                                <button type="submit" class="btn">Fechar lote</button>
+                            </form>
+                        {% else %}
+                            <span class="tag tag-ent">Congelando</span>
+                        {% endif %}
+                    </td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="4">Total {{ tunel.nome }}</td>
+                    <td class="num">{{ tunel.qtd }}</td>
+                    <td class="num">{{ tunel.kg|floatformat:"3g" }}</td>
+                    <td></td>
+                </tr>
+            </tfoot>
+        </table>
+        </div>
+    {% empty %}
+        <p style="color:#888;">
+            {% if status == 'abertos' %}Nenhum lote em congelamento.{% else %}Nenhum lote encontrado com estes filtros.{% endif %}
+            Os lotes entram no túnel pela <a href="{% url 'core:pesagem_inicio' %}?tipo=POS">pesagem pós-processamento</a>.
+        </p>
+    {% endfor %}
+</div>
+
+<style>
+    .form-fechar { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+    .form-fechar input { width: 6.5rem; padding: 0.4rem; font-size: 0.9rem; }
+    .form-fechar .btn { margin-top: 0; padding: 0.45rem 0.9rem; font-size: 0.9rem; }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.querySelectorAll('.form-fechar').forEach(function (form) {
+        form.addEventListener('submit', function (e) {
+            if (!window.confirm(form.dataset.confirmar)) { e.preventDefault(); }
+        });
+    });
+</script>
+{% endblock %}

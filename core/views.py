@@ -9,6 +9,7 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 
 from .forms import (
     AtracacaoForm,
@@ -23,15 +24,12 @@ from .forms import (
     TripulanteFormSet,
 )
 from .models import Atracacao, Desembarque, LoteProduto, Processamento, Remessa
+from .services import gerar_codigo_lote
 
 
-def _gerar_codigo_lote(embarcacao):
-    """Gera codigo_lote no formato AAAAMMDD-RGP-NNNN (ex: 20260706-RGP001-0003)."""
-    hoje = date.today().strftime('%Y%m%d')
-    prefixo = f"{hoje}-{embarcacao.rgp}"
-    # Conta quantos lotes com esse prefixo já existem e incrementa
-    sequencia = LoteProduto.objects.filter(codigo_lote__startswith=prefixo).count() + 1
-    return f"{prefixo}-{sequencia:04d}"
+def _gerar_codigo_lote(origem, data=None):
+    """Mantido por compatibilidade; a regra mora em services.gerar_codigo_lote."""
+    return gerar_codigo_lote(origem, data)
 
 
 def _gerar_qrcode_base64(texto):
@@ -52,7 +50,7 @@ def listar_desembarques(request):
     Aceita ?data=YYYY-MM-DD na URL para filtrar por dia.
     """
     desembarques = Desembarque.objects.select_related(
-        'embarcacao', 'especie', 'created_by'
+        'embarcacao', 'fornecedor', 'especie', 'created_by'
     ).order_by('-data_hora')
 
     # Filtro opcional por data
@@ -86,7 +84,9 @@ def registrar_desembarque(request):
             # Cria o LoteProduto vinculado ao desembarque recém-criado
             lote = form_lote.save(commit=False)
             lote.desembarque = desembarque
-            lote.codigo_lote = _gerar_codigo_lote(desembarque.embarcacao)
+            lote.codigo_lote = _gerar_codigo_lote(
+                desembarque.identificador_origem, timezone.localdate(desembarque.data_hora)
+            )
             lote.status_estoque = 'N'  # começa "No Estoque"
             lote.created_by = request.user
             lote.save()
@@ -199,7 +199,7 @@ def listar_lotes(request):
     evitando queries extras quando o template acessa lote.desembarque.embarcacao.nome.
     """
     lotes = LoteProduto.objects.select_related(
-        'especie', 'desembarque__embarcacao', 'created_by'
+        'especie', 'desembarque__embarcacao', 'desembarque__fornecedor', 'created_by'
     ).order_by('-created_at')
 
     filtro_status = request.GET.get('status', '')
@@ -228,12 +228,13 @@ def detalhe_lote(request, pk):
     """
     lote = get_object_or_404(
         LoteProduto.objects.select_related(
-            'especie', 'desembarque__embarcacao', 'created_by'
+            'especie', 'desembarque__embarcacao', 'desembarque__fornecedor', 'created_by'
         ).prefetch_related(
             'movimentacoes__local',
             'processamentos_origem__lote_resultado',
             'processamentos_gerados__lote_origem',
             'documentos',
+            'pesagens__especie', 'pesagens__classificacao', 'pesagens__recipiente', 'pesagens__tunel',
         ),
         pk=pk,
     )
@@ -298,7 +299,7 @@ def registrar_processamento(request, pk):
 
                 lote_gerado = form_lote.save(commit=False)
                 lote_gerado.desembarque   = lote_origem.desembarque
-                lote_gerado.codigo_lote   = _gerar_codigo_lote(lote_origem.desembarque.embarcacao)
+                lote_gerado.codigo_lote   = _gerar_codigo_lote(lote_origem.desembarque.identificador_origem)  # data do processamento
                 lote_gerado.status_estoque = 'N'
                 lote_gerado.created_by    = request.user
                 lote_gerado.save()

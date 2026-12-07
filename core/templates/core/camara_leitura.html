@@ -1,0 +1,78 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}Entrada na Câmara — SGEP{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="cabecalho">
+        <h2 style="margin-bottom:0;">Entrada na Câmara</h2>
+        <a href="{% url 'core:estoque_caixas' %}" class="btn btn-secundario" style="margin-top:0;">Ver estoque</a>
+    </div>
+
+    <form method="post" action="{% url 'core:leitura_camara' %}" class="leitor" data-resultado="#resultado">
+        {% csrf_token %}
+        <div class="grade-leitura">
+            <div class="form-group">{{ form.local.label_tag }}{{ form.local }}</div>
+            <div class="form-group">{{ form.posicao.label_tag }}{{ form.posicao }}</div>
+        </div>
+        <label for="{{ form.codigo.id_for_label }}">Leia o código de barras ou o QR da caixa</label>
+        <div class="leitura-linha">
+            {{ form.codigo }}
+            <button type="submit" class="btn" style="margin-top:0;">OK</button>
+        </div>
+    </form>
+
+    <div id="resultado" class="leitor-resultado" role="status" aria-live="assertive" hidden></div>
+
+    <p class="section-title">Entradas de hoje: <strong id="total-hoje">{{ total_hoje }}</strong> caixa(s)</p>
+    <div class="tabela-rolavel">
+    <table class="tabela">
+        <thead><tr><th>Caixa</th><th>Produto</th><th>Lote</th><th class="num">Peso (kg)</th><th>Validade</th><th>Local</th></tr></thead>
+        <tbody id="historico">
+        {% for c in recentes %}
+            <tr>
+                <td><strong>{{ c.numero }}</strong></td><td>{{ c.produto.descricao }}</td><td>{{ c.lote.codigo_lote }}</td>
+                <td class="num">{{ c.peso_liquido|floatformat:"3g" }}</td><td>{{ c.data_validade|date:"d/m/Y" }}</td>
+                <td>{{ c.local }}{% if c.posicao %} · {{ c.posicao }}{% endif %}</td>
+            </tr>
+        {% empty %}
+            <tr class="vazio"><td colspan="6" style="color:#888;">Nenhuma caixa lida hoje.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+
+<style>
+    .grade-leitura { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 1rem; }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'core/js/leitor.js' %}"></script>
+<script>
+    (function () {
+        var form = document.querySelector('form.leitor');
+        var historico = document.getElementById('historico');
+        var total = document.getElementById('total-hoje');
+        form.addEventListener('leitura', function (e) {
+            if (!e.detail.ok) { return; }
+            var c = e.detail.caixa;
+            var vazio = historico.querySelector('.vazio');
+            if (vazio) { vazio.remove(); }
+            var tr = document.createElement('tr');
+            [['strong', c.numero], [null, c.produto], [null, c.lote], [null, c.peso, 'num'], [null, c.validade], [null, c.local]]
+                .forEach(function (col) {
+                    var td = document.createElement('td');
+                    if (col[2]) { td.className = col[2]; }
+                    if (col[0]) { var b = document.createElement(col[0]); b.textContent = col[1]; td.appendChild(b); }
+                    else { td.textContent = col[1]; }
+                    tr.appendChild(td);
+                });
+            historico.insertBefore(tr, historico.firstChild);
+            total.textContent = parseInt(total.textContent, 10) + 1;
+        });
+    })();
+</script>
+{% endblock %}

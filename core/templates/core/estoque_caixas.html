@@ -1,0 +1,96 @@
+{% extends "core/base.html" %}
+
+{% block title %}Estoque de Caixas — SGEP{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>Estoque de Caixas</h2>
+
+    <form method="get" class="filtro">
+        <div class="form-group">
+            <label for="status">Situação</label>
+            <select id="status" name="status">
+                {% for valor, rotulo in opcoes_status %}
+                    <option value="{{ valor }}" {% if valor == f.status %}selected{% endif %}>{{ rotulo }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="local">Câmara</label>
+            <select id="local" name="local">
+                <option value="">Todas</option>
+                {% for l in locais %}<option value="{{ l.pk }}" {% if l.pk|stringformat:"s" == f.local %}selected{% endif %}>{{ l.nome_local }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="produto">Produto</label>
+            <select id="produto" name="produto">
+                <option value="">Todos</option>
+                {% for p in produtos %}<option value="{{ p.pk }}" {% if p.pk|stringformat:"s" == f.produto %}selected{% endif %}>{{ p.descricao }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="faixa">Validade</label>
+            <select id="faixa" name="faixa">
+                <option value="">Qualquer</option>
+                {% for chave, rotulo in faixas %}<option value="{{ chave }}" {% if chave == f.faixa %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="lote">Lote</label>
+            <input type="text" id="lote" name="lote" value="{{ f.lote }}" placeholder="Parte do código">
+        </div>
+        <div class="filtro-botoes"><button type="submit" class="btn">Filtrar</button></div>
+    </form>
+
+    <div class="resumo-pesagem">
+        <div class="resumo-item"><span class="resumo-rotulo">Volumes</span><span class="resumo-valor">{{ totais.volumes }}</span></div>
+        <div class="resumo-item resumo-destaque"><span class="resumo-rotulo">Peso</span><span class="resumo-valor">{{ totais.kg|default:0|floatformat:"1g" }} kg</span></div>
+    </div>
+
+    {% if por_produto %}
+    <p class="section-title">Por produto</p>
+    <div class="tabela-rolavel">
+    <table class="tabela">
+        <thead><tr><th>Produto</th><th class="num">Volumes</th><th class="num">kg</th></tr></thead>
+        <tbody>
+        {% for p in por_produto %}
+            <tr><td>{{ p.produto__descricao }}</td><td class="num">{{ p.volumes }}</td><td class="num">{{ p.kg|floatformat:"1g" }}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% endif %}
+
+    <p class="section-title">Caixas (validade mais próxima primeiro)</p>
+    {% if pagina.object_list %}
+    <div class="tabela-rolavel">
+    <table class="tabela">
+        <thead><tr><th>Nº caixa</th><th>Produto</th><th>Lote</th><th class="num">Peso (kg)</th><th>Fabricação</th><th>Validade</th><th>Local</th></tr></thead>
+        <tbody>
+        {% for c in pagina %}
+            <tr>
+                <td><strong>{{ c.numero }}</strong></td>
+                <td>{{ c.produto.descricao }}</td>
+                <td><a href="{% url 'core:detalhe_lote' c.lote_id %}">{{ c.lote.codigo_lote }}</a></td>
+                <td class="num">{{ c.peso_liquido|floatformat:"3g" }}</td>
+                <td>{{ c.data_fabricacao|date:"d/m/Y" }}</td>
+                <td>{% if c.data_validade < hoje %}<span class="tag tag-alerta">Vencida {{ c.data_validade|date:"d/m/Y" }}</span>{% else %}{{ c.data_validade|date:"d/m/Y" }}{% endif %}</td>
+                <td>{{ c.local|default:"—" }}{% if c.posicao %} · {{ c.posicao }}{% endif %}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% if pagina.has_other_pages %}
+    <p style="display:flex; gap:1rem; align-items:center;">
+        {% if pagina.has_previous %}<a href="?{{ querystring }}&pagina={{ pagina.previous_page_number }}">← Anterior</a>{% endif %}
+        <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+        {% if pagina.has_next %}<a href="?{{ querystring }}&pagina={{ pagina.next_page_number }}">Próxima →</a>{% endif %}
+    </p>
+    {% endif %}
+    {% else %}
+        <p style="color:#888;">Nenhuma caixa encontrada.</p>
+    {% endif %}
+</div>
+{% endblock %}

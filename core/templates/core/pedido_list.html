@@ -1,0 +1,51 @@
+{% extends "core/base.html" %}
+
+{% block title %}Pedidos — SGEP{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="cabecalho">
+        <h2 style="margin-bottom:0;">Pedidos</h2>
+        {% if perms.core.add_pedido %}
+        <a href="{% url 'core:novo_pedido' %}" class="btn" style="margin-top:0; text-decoration:none;">+ Novo pedido</a>
+        {% endif %}
+    </div>
+
+    <form method="get" class="filtro">
+        <div class="form-group">
+            <label for="status">Situação</label>
+            <select id="status" name="status">
+                <option value="">Todas</option>
+                {% for valor, rotulo in opcoes_status %}<option value="{{ valor }}" {% if valor == f_status %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="q">Cliente ou nº do pedido</label>
+            <input type="text" id="q" name="q" value="{{ busca }}">
+        </div>
+        <div class="filtro-botoes"><button type="submit" class="btn">Filtrar</button></div>
+    </form>
+
+    {% if pedidos %}
+    <div class="tabela-rolavel">
+    <table class="tabela">
+        <thead><tr><th>Nº</th><th>Cliente</th><th>Data</th><th>Entrega</th><th class="num">Caixas</th><th>Situação</th></tr></thead>
+        <tbody>
+        {% for p in pedidos %}
+            <tr>
+                <td><a href="{% url 'core:detalhe_pedido' p.pk %}"><strong>{{ p.numero }}</strong></a></td>
+                <td>{{ p.cliente }}</td>
+                <td>{{ p.data_pedido|date:"d/m/Y" }}</td>
+                <td>{{ p.data_entrega|date:"d/m/Y"|default:"—" }}</td>
+                <td class="num">{{ p.pedida|default:0 }}</td>
+                <td><span class="tag {% if p.status == 'EXP' or p.status == 'FAT' %}tag-pos{% elif p.status == 'SEP' %}tag-ent{% elif p.status == 'CAN' %}tag-alerta{% else %}tag-neutra{% endif %}">{{ p.get_status_display }}</span></td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}
+        <p style="color:#888;">Nenhum pedido encontrado.</p>
+    {% endif %}
+</div>
+{% endblock %}

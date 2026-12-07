@@ -8,7 +8,7 @@
     <img src="{% static 'core/img/logo_peixe.png' %}" alt="Logo SGEP"
          style="display:block; margin:0 auto 1.5rem; max-width:120px;">
     <h2 style="text-align:center;">Entrar no SGEP</h2>
-    <form method="post">
+    <form method="post" id="form-login">
         {% csrf_token %}
         {% for field in form %}
             <div class="form-group">
@@ -20,4 +20,21 @@
         <button type="submit" class="btn" style="width:100%">Entrar</button>
     </form>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Evita envio duplo: o 2º envio chegaria com token CSRF já trocado (403)
+    document.getElementById('form-login').addEventListener('submit', function (e) {
+        if (this.dataset.enviado) { e.preventDefault(); return; }
+        this.dataset.enviado = '1';
+        var btn = this.querySelector('button[type="submit"]');
+        btn.disabled = true;
+        btn.textContent = 'Entrando...';
+    });
+    // Ao voltar pelo histórico (cache do navegador), reabilita o botão
+    window.addEventListener('pageshow', function (e) {
+        if (e.persisted) { window.location.reload(); }
+    });
+</script>
 {% endblock %}
