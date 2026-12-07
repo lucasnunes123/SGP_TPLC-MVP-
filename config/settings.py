@@ -105,6 +105,10 @@ SERVE_MEDIA = config('SERVE_MEDIA', default=False, cast=bool)
 LOGIN_REDIRECT_URL  = '/'
 LOGOUT_REDIRECT_URL = '/accounts/login/'
 
+# Falha de CSRF (token vencido, clique duplo) volta ao formulário com aviso
+# em vez da tela 403 padrão
+CSRF_FAILURE_VIEW = 'core.views_csrf.csrf_failure'
+
 # Dados do estabelecimento impressos nas etiquetas das caixas (rotulagem).
 # Defina no .env para não precisar alterar código.
 ETIQUETA_EMPRESA  = config('ETIQUETA_EMPRESA',  default='Terminal Pesqueiro de Luiz Correia')
